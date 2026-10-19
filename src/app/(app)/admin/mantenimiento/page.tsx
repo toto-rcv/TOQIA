@@ -1,7 +1,8 @@
+import { Database, Languages, TriangleAlert, type LucideIcon } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/admin/page-header";
-import { Badge } from "@/components/ui/badge";
+import { Pastilla } from "@/components/admin/filas";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { pool } from "@/db";
 import { revisarEsquema, type InformeMigracion } from "@/lib/migraciones";
@@ -9,7 +10,7 @@ import { contarDatos } from "@/lib/reset-datos";
 import { requireAdmin } from "@/lib/session";
 import { contarPendientes } from "@/lib/traduccion/backfill";
 import { hayTraductor } from "@/lib/traduccion/proveedor";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import {
   BorrarTodoDialog,
   MigrarBoton,
@@ -56,19 +57,19 @@ export default async function MantenimientoPage() {
         subtitle={t("subtitulo")}
       />
 
-      <div className="space-y-5">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {/* ── Esquema ──────────────────────────────────────────────────── */}
         <Card>
           <CardHeader>
-            <CardTitle>{t("esquema")}</CardTitle>
+            <TituloConIcono icono={Database}>{t("esquema")}</TituloConIcono>
             {"error" in esquema ? (
-              <Badge tone="danger">{t("noSePudoRevisar")}</Badge>
+              <Pastilla tono="rojo" punto>{t("noSePudoRevisar")}</Pastilla>
             ) : esquema.alDia ? (
-              <Badge tone="active">{t("alDia")}</Badge>
+              <Pastilla tono="verde" punto>{t("alDia")}</Pastilla>
             ) : (
-              <Badge tone="warning">
+              <Pastilla tono="ambar" punto>
                 {t("pendientes", { n: esquema.pendientes })}
-              </Badge>
+              </Pastilla>
             )}
           </CardHeader>
 
@@ -103,17 +104,17 @@ export default async function MantenimientoPage() {
         {/* ── Traducción del contenido ─────────────────────────────────── */}
         <Card>
           <CardHeader>
-            <CardTitle>{t("traduccion")}</CardTitle>
+            <TituloConIcono icono={Languages}>{t("traduccion")}</TituloConIcono>
             {!hayTraductor() ? (
-              <Badge tone="warning">{t("sinTraductor")}</Badge>
+              <Pastilla tono="ambar" punto>{t("sinTraductor")}</Pastilla>
             ) : "error" in traducciones ? (
-              <Badge tone="danger">{t("noSePudoRevisar")}</Badge>
+              <Pastilla tono="rojo" punto>{t("noSePudoRevisar")}</Pastilla>
             ) : traducciones.pendientes === 0 ? (
-              <Badge tone="active">{t("alDia")}</Badge>
+              <Pastilla tono="verde" punto>{t("alDia")}</Pastilla>
             ) : (
-              <Badge tone="warning">
+              <Pastilla tono="ambar" punto>
                 {t("pendientes", { n: traducciones.pendientes })}
-              </Badge>
+              </Pastilla>
             )}
           </CardHeader>
 
@@ -137,10 +138,10 @@ export default async function MantenimientoPage() {
         </Card>
 
         {/* ── Borrado ──────────────────────────────────────────────────── */}
-        <Card className="border-ex-danger/25">
+        <Card className="border-[#F5C2C2] dark:border-[#5A2A2D] bg-[#FFFBFB] dark:bg-[#24161A] lg:col-span-2">
           <CardHeader>
-            <CardTitle>{t("vaciarLaBase")}</CardTitle>
-            <Badge tone="danger">{t("irreversible")}</Badge>
+            <TituloConIcono icono={TriangleAlert} peligro>{t("vaciarLaBase")}</TituloConIcono>
+            <Pastilla tono="rojo">{t("irreversible")}</Pastilla>
           </CardHeader>
 
           <CardBody className="space-y-4">
@@ -173,6 +174,32 @@ export default async function MantenimientoPage() {
 }
 
 /* ── Piezas ───────────────────────────────────────────────────────────────── */
+
+/** Título de tarjeta con su ícono en un cuadradito, como el resto del admin. */
+function TituloConIcono({
+  icono: Icono,
+  peligro = false,
+  children,
+}: {
+  icono: LucideIcon;
+  peligro?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-10 shrink-0 place-items-center rounded-xl",
+          peligro ? "bg-[#FEE2E2] dark:bg-[#3D1A1C] text-[#B42318] dark:text-[#FCA5A5]" : "bg-ex-ink text-ex-cyan"
+        )}
+      >
+        <Icono className="size-[18px]" strokeWidth={2} />
+      </span>
+      <CardTitle className="text-[16px]">{children}</CardTitle>
+    </div>
+  );
+}
 
 async function ListaDePasos({ informe }: { informe: InformeMigracion }) {
   const t = await getTranslations("Mantenimiento");

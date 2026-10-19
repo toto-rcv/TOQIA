@@ -3,23 +3,39 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { etiquetaDePeriodo } from "@/i18n/periodo";
 
+import { AvisoAmbar } from "@/components/admin/filas";
 import { PageHeader } from "@/components/admin/page-header";
 import { EvolutionChart } from "@/components/stats/evolution-chart";
-import { MetricTile } from "@/components/stats/metric-tile";
-import { RankingList } from "@/components/stats/ranking-list";
-import { StatsFilters } from "@/components/stats/stats-filters";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
-import { listAccounts } from "@/db/queries/accounts";
 import {
+  ContenidoMasUtilizado,
+  FranjaHoraria,
+  HeroDeResumen,
+  IdiomasMasUtilizados,
+  PieGris,
+  RankingConConversion,
+  Resaltado,
+  Tarjeta,
+  Variacion,
+  idiomaExtranjeroMasUsado,
+} from "@/components/stats/resumen";
+import { StatsFilters } from "@/components/stats/stats-filters";
+import { listAccounts } from "@/db/queries/accounts";
+import { contarEtapas } from "@/db/queries/bracelets";
+import {
+  getAccountPeriodStats,
+  getActionSummary,
   getBraceletRanking,
+  getHourlyBreakdown,
+  getLanguageBreakdown,
   getSeries,
   getStatsSummary,
-  getTotalScans,
   getWaiterRanking,
+  type StatsScope,
 } from "@/db/queries/stats";
 import { requireAdmin } from "@/lib/session";
 import { parseStatsParams, type StatsSearchParams } from "@/lib/stats-params";
 import { todayLocalKey } from "@/lib/time";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 import { formatNumber } from "@/lib/utils";
 
 /**
@@ -32,165 +48,243 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
+/**
+ * El panel del admin: lo mismo que ve cada negocio en su Resumen, pero de
+ * todo el sistema junto — todas las cuentas, todos los locales, todos los
+ * idiomas y todo lo que tocan los clientes.
+ */
 export default async function AdminDashboardPage({
   searchParams,
 }: {
   searchParams: Promise<StatsSearchParams>;
 }) {
-  const [, t, locale] = await Promise.all([
+  const [, t, ta, locale, timeZone] = await Promise.all([
     requireAdmin(),
     getTranslations("Stats"),
+    getTranslations("Admin"),
     getLocale(),
+    getViewerTimeZone(),
   ]);
   const params = parseStatsParams(await searchParams);
 
   // Alcance global: el admin ve el sistema entero.
-  const scope = {};
+  const scope: StatsScope = {};
 
-  const [total, summary, series, braceletRanking, waiterRanking, cuentas] =
-    await Promise.all([
-      getTotalScans(scope),
-      getStatsSummary(scope, params.period),
-      getSeries(scope, params.period, params.granularity),
-      getBraceletRanking(scope, params.period, 8),
-      getWaiterRanking(scope, params.period, 8),
-      listAccounts(),
-    ]);
+  const [
+    summary,
+    series,
+    acciones,
+    idiomas,
+    franja,
+    braceletRanking,
+    waiterRanking,
+    cuentas,
+    porCuenta,
+    etapas,
+  ] = await Promise.all([
+    getStatsSummary(scope, params.period),
+    getSeries(scope, params.period, params.granularity),
+    getActionSummary(scope, params.period),
+    getLanguageBreakdown(scope, params.period),
+    getHourlyBreakdown(scope, params.period, timeZone),
+    getBraceletRanking(scope, params.period, 6),
+    getWaiterRanking(scope, params.period, 6),
+    listAccounts(),
+    getAccountPeriodStats(scope, params.period),
+    contarEtapas(),
+  ]);
 
+  const n = (valor: number) => formatNumber(valor, locale);
   const activas = cuentas.filter((cuenta) => cuenta.active).length;
+  const locales = cuentas.reduce((suma, cuenta) => suma + cuenta.locationCount, 0);
   const porVencer = cuentas.filter(
     (cuenta) =>
+      cuenta.active &&
       cuenta.subscriptionExpiresAt &&
       new Date(cuenta.subscriptionExpiresAt).getTime() < Date.now()
   );
+  const listaCuentasVencidas =
+    porVencer
+      .slice(0, 4)
+      .map((cuenta) => cuenta.name)
+      .join(", ") + (porVencer.length > 4 ? "…" : "");
+
+  const rankingCuentas = cuentas
+    .map((cuenta) => ({
+      cuenta,
+      datos: porCuenta.get(cuenta.id) ?? { scans: 0, reviewClicks: 0 },
+    }))
+    .sort((a, b) => b.datos.scans - a.datos.scans);
+  const top = rankingCuentas[0]?.datos.scans ? rankingCuentas[0].cuenta.name : null;
+  const idiomaTop = idiomaExtranjeroMasUsado(idiomas, locale);
+  const conversion = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
+    summary.conversionRate
+  );
 
   const periodLabel = etiquetaDePeriodo(t, params.period, locale);
-
-  const listaCuentasVencidas = porVencer.slice(0, 4).map((cuenta) => cuenta.name).join(", ") +
-    (porVencer.length > 4 ? "…" : "");
+  const b = (trozo: React.ReactNode) => <Resaltado>{trozo}</Resaltado>;
 
   return (
     <>
       <PageHeader
         title={t("dashboard")}
-        subtitle={`${periodLabel.toLowerCase()} · ${t("todoElSistema")}`}
+        subtitle={`${periodLabel} · ${t("todoElSistema")}`}
       />
 
       <StatsFilters locations={[]} showLocation={false} maxDate={todayLocalKey()} />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <MetricTile
-          value={summary.scans}
-          label={t("escaneosPeriodo")}
-          variation={summary.variation.scans}
-          highlight
-        />
-        <MetricTile
-          value={summary.reviewClicks}
-          label={t("fueronAResenaCorta")}
-          variation={summary.variation.reviewClicks}
-        />
-        <MetricTile
-          value={summary.conversionRate.toFixed(0)}
-          suffix="%"
-          label={t("conversion")}
-          hint={t("antes", { val: summary.previous.conversionRate.toFixed(0) })}
-        />
-        <MetricTile value={total} label={t("escaneosHistoricos")} />
-        <MetricTile
-          value={activas}
-          label={t("cuentasActivas")}
-          hint={t("enTotal", { n: cuentas.length })}
-        />
-      </div>
-
       {porVencer.length > 0 ? (
-        <div className="mb-4 rounded-card border border-ex-warning/25 bg-ex-warning/10 px-4 py-3">
-          <p className="text-xs text-ex-warning">
-            {porVencer.length === 1
-              ? t("suscripcionVencidaSingular", { n: 1, lista: listaCuentasVencidas })
-              : t("suscripcionVencidaPlural", { n: porVencer.length, lista: listaCuentasVencidas })}
-            <Link href="/admin/cuentas" className="underline underline-offset-4">
+        <AvisoAmbar
+          accion={
+            <Link
+              href="/admin/cuentas?estado=vencidas"
+              className="inline-flex min-h-10 items-center rounded-[10px] border border-[#F0D49B] dark:border-[#5C4720] bg-white dark:bg-ex-surface px-3.5 text-[13.5px] font-semibold text-[#5C3D00] dark:text-[#F2D8A0]"
+            >
               {t("revisar")}
             </Link>
-          </p>
-        </div>
+          }
+        >
+          {porVencer.length === 1
+            ? t("suscripcionVencidaSingular", { n: 1, lista: listaCuentasVencidas })
+            : t("suscripcionVencidaPlural", { n: porVencer.length, lista: listaCuentasVencidas })}
+        </AvisoAmbar>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-[1fr_360px]">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("evolucion")}</CardTitle>
-          </CardHeader>
-          <CardBody className="pt-5">
-            <EvolutionChart data={series} />
-          </CardBody>
-        </Card>
+      <HeroDeResumen
+        titulo={ta("todoElSistemaTitulo")}
+        periodLabel={periodLabel}
+        total={summary.scans}
+        cambio={summary.variation.scans}
+        frase={
+          <>
+            {t.rich("fraseAdmin", { cuentas: activas, n: n(summary.scans), locales: n(locales), b })}
+            {summary.reviewClicks > 0
+              ? ` ${t.rich("fraseGoogleConversion", { google: n(summary.reviewClicks), conv: conversion, b })}`
+              : null}
+            {top ? ` ${t.rich("fraseCuentaTop", { cuenta: top, b })}` : null}
+            {idiomaTop ? ` ${t.rich("fraseIdiomaTop", { idioma: idiomaTop, b })}` : null}
+          </>
+        }
+        kpis={[
+          {
+            etiqueta: t("colInteraccionesLargo"),
+            valor: n(summary.scans),
+            pie: <Variacion valor={summary.variation.scans} />,
+          },
+          {
+            etiqueta: t("kpiGoogleCorto"),
+            valor: n(summary.reviewClicks),
+            pie: <Variacion valor={summary.variation.reviewClicks} />,
+          },
+          {
+            etiqueta: t("kpiConversion"),
+            valor: `${conversion} %`,
+            pie: (
+              <PieGris>
+                {t("antesPct", {
+                  val: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
+                    summary.previous.conversionRate
+                  ),
+                })}
+              </PieGris>
+            ),
+          },
+          {
+            etiqueta: t("cuentasActivas"),
+            valor: n(activas),
+            pie: <PieGris>{t("deNEnTotal", { n: cuentas.length })}</PieGris>,
+          },
+          {
+            etiqueta: ta("dispositivosColocados"),
+            valor: n(etapas.local),
+            pie: <PieGris>{ta("sinColocarN", { n: etapas.stock + etapas.distribuidor })}</PieGris>,
+          },
+        ]}
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("cuentasPorEscaneos")}</CardTitle>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Tarjeta titulo={t("evolucion")} subtitulo={ta("evolucionSistema")}>
+          <EvolutionChart data={series} />
+        </Tarjeta>
+
+        <RankingConConversion
+          titulo={t("cuentasPorEscaneos")}
+          columna={ta("colCuenta")}
+          medallas
+          vacio={t("todaviaSinCuentas")}
+          accion={
             <Link
               href="/admin/cuentas"
-              className="font-mono text-[11px] uppercase tracking-[0.08em] text-ex-text-muted transition-colors hover:text-ex-blue-bright"
+              className="flex min-h-10 shrink-0 items-center text-[13.5px] font-semibold text-ex-blue hover:text-ex-blue-deep"
             >
               {t("verTodas")}
             </Link>
-          </CardHeader>
-          <RankingList
-            items={[...cuentas]
-              .sort((a, b) => b.scanCount - a.scanCount)
-              .slice(0, 8)
-              .map((cuenta) => ({
-                id: cuenta.id,
-                title: cuenta.name,
-                subtitle: cuenta.active ? null : t("inactiva"),
-                value: cuenta.scanCount,
-                detail: t("localesYPulseras", {
-                  locales: formatNumber(cuenta.locationCount, locale),
-                  pulseras: formatNumber(cuenta.braceletCount, locale),
-                }),
-              }))}
-            emptyMessage={t("todaviaSinCuentas")}
-          />
-        </Card>
-      </div>
+          }
+          filas={rankingCuentas.slice(0, 6).map(({ cuenta, datos }) => ({
+            id: cuenta.id,
+            titulo: cuenta.name,
+            subtitulo: cuenta.active ? null : t("inactiva"),
+            tipo: "placa" as const,
+            interacciones: datos.scans,
+            google: datos.reviewClicks,
+          }))}
+        />
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("pulserasMasEscaneadas")}</CardTitle>
-          </CardHeader>
-          <RankingList
-            items={braceletRanking.map((fila) => ({
-              id: fila.braceletId,
-              title: fila.code,
-              subtitle: fila.locationName,
-              value: fila.scans,
-              detail: t("resenas", { n: fila.reviewClicks }),
-            }))}
-          />
-        </Card>
+        <ContenidoMasUtilizado
+          acciones={acciones}
+          interacciones={summary.scans}
+          google={summary.reviewClicks}
+          subtitulo={ta("contenidoSistema")}
+        />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("camarerosDelSistema")}</CardTitle>
-          </CardHeader>
-          <RankingList
-            medals
-            items={waiterRanking.map((fila) => ({
-              id: fila.waiterId,
-              title: fila.name,
-              subtitle: fila.locationName,
-              value: fila.scans,
-              detail: t("resenasConConversionCorta", {
-                resenas: fila.reviewClicks,
-                conversion: fila.conversionRate.toFixed(0),
-              }),
-            }))}
-            emptyMessage={t("sinCamarerosSistema")}
-          />
-        </Card>
+        <IdiomasMasUtilizados idiomas={idiomas} subtitulo={ta("idiomasSistema")} />
+
+        <RankingConConversion
+          titulo={t("dispositivosMasUsados")}
+          columna={t("colDispositivo")}
+          vacio={t("sinEscaneosPeriodo")}
+          accion={
+            <Link
+              href="/admin/pulseras"
+              className="flex min-h-10 shrink-0 items-center text-[13.5px] font-semibold text-ex-blue hover:text-ex-blue-deep"
+            >
+              {t("verTodos")}
+            </Link>
+          }
+          filas={braceletRanking.map((fila) => ({
+            id: fila.braceletId,
+            titulo: fila.code,
+            subtitulo: [fila.locationName, fila.waiterName ?? fila.label].filter(Boolean).join(" · "),
+            tipo: fila.deviceType === "placa" ? ("placa" as const) : ("pulsera" as const),
+            interacciones: fila.scans,
+            google: fila.reviewClicks,
+          }))}
+        />
+
+        <RankingConConversion
+          titulo={t("camarerosDelSistema")}
+          columna={t("colEmpleado")}
+          medallas
+          vacio={t("sinCamarerosSistema")}
+          accion={
+            <Link
+              href="/admin/camareros"
+              className="flex min-h-10 shrink-0 items-center text-[13.5px] font-semibold text-ex-blue hover:text-ex-blue-deep"
+            >
+              {t("verTodos")}
+            </Link>
+          }
+          filas={waiterRanking.map((fila) => ({
+            id: fila.waiterId,
+            titulo: fila.name,
+            subtitulo: fila.locationName,
+            tipo: "persona" as const,
+            interacciones: fila.scans,
+            google: fila.reviewClicks,
+          }))}
+        />
+
+        <FranjaHoraria franja={franja} className="lg:col-span-2" />
       </div>
     </>
   );

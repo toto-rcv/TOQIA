@@ -26,89 +26,103 @@ import tailwindcssAnimate from "tailwindcss-animate";
  *
  * El prefijo evita que un token del panel se cuele en la página pública.
  */
+/**
+ * Un color del panel leído de su variable CSS (canales RGB sueltos), para que
+ * el modo oscuro cambie la paleta entera sin tocar las clases y las
+ * opacidades como `border-ex-danger/40` sigan funcionando.
+ */
+const ex = (nombre: string) => `rgb(var(--ex-${nombre}) / <alpha-value>)`;
+
 const config: Config = {
   darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        // ── Panel interno (SaaS claro) ───────────────────────────────────
+        // ── Panel interno (SaaS claro, con modo oscuro) ──────────────────
+        // Los valores viven como variables CSS en globals.css: `:root` tiene
+        // los claros y `html.dark` los oscuros. Ver la función ex() arriba.
         ex: {
-          // `black` y `navy` conservan el nombre por compatibilidad: hoy son
-          // el lienzo de la app y las zonas hundidas, no colores oscuros.
-          black: "#F3F4FB", // lienzo de la aplicación
-          navy: "#EAECF7", // zonas hundidas (cabeceras de tabla, rieles)
-          surface: "#FFFFFF", // tarjeta
-          elevated: "#F7F8FD", // hover / superficie sutil
-          border: "#E3E6F2",
-          "border-subtle": "#EFF1F8",
+          // Paleta de Toqia: tinta azul noche y cian como acento. Los nombres
+          // de token son semánticos (surface, border, text…) y `blue` sigue
+          // llamándose así por compatibilidad: hoy es el cian oscuro de la
+          // marca, con contraste AA sobre blanco.
+          black: ex("black"), // lienzo de la aplicación
+          navy: ex("navy"), // zonas hundidas (cabeceras de tabla, rieles)
+          surface: ex("surface"), // tarjeta
+          elevated: ex("elevated"), // hover / superficie sutil
+          border: ex("border"),
+          "border-subtle": ex("border-subtle"),
 
-          text: "#12162E", // tinta principal
-          "text-secondary": "#4B5170",
-          "text-muted": "#787E9C",
-          "text-disabled": "#A9AEC5",
+          text: ex("text"), // tinta principal
+          "text-secondary": ex("text-secondary"),
+          "text-muted": ex("text-muted"),
+          "text-disabled": ex("text-disabled"),
 
-          blue: "#6D5BF6", // acento único
-          "blue-bright": "#8B7CF8",
-          "blue-deep": "#5A46E8",
-          "blue-wash": "#EFEDFE", // fondo de estado activo
+          blue: ex("blue"), // acento: cian profundo
+          "blue-bright": ex("blue-bright"), // barras y gráficos
+          "blue-deep": ex("blue-deep"),
+          "blue-wash": ex("blue-wash"), // fondo de estado activo
 
-          // Paneles oscuros de contraste: la tarjeta destacada del dashboard.
-          ink: "#191C33",
-          "ink-soft": "#242847",
+          // Azul noche: la tarjeta destacada del Resumen y el botón principal.
+          ink: ex("ink"),
+          "ink-soft": ex("ink-soft"),
+          cyan: ex("cyan"), // acento sobre el azul noche
 
-          success: "#0E9F6E",
-          warning: "#D97706",
-          danger: "#E5484D",
-          neutral: "#8A90A8",
+          success: ex("success"),
+          warning: ex("warning"),
+          danger: ex("danger"),
+          neutral: ex("neutral"),
         },
         // ── landing pública del restaurante ──────────────────────────────
         // Negro de fondo, tarjeta color crema y dorado como acento. Es la
         // pantalla que ve el cliente del restaurante en el celular, y la única
         // que lleva la marca del local.
         tq: {
-          black: "#0C0C0A", // fondo de la página
-          surface: "#151512", // tarjetas sobre el negro
+          black: "#0C0C0A", // velos sobre fotos
+          surface: "#151512", // portada sin foto
           elevated: "#1E1E1A",
           border: "#2A2822",
 
-          cream: "#F6F2EA", // la tarjeta principal
-          "cream-alt": "#FFFFFF", // los accesos, un escalón por encima
-          "cream-border": "#E6DFD2",
+          /* Fondo blanco roto y tarjetas blancas: el estilo por defecto de
+             todas las páginas de cliente, pensado para encajar con cualquier
+             negocio. Los nombres "cream" se conservan por compatibilidad. */
+          cream: "#F7F5F1", // fondo de la página
+          "cream-alt": "#FFFFFF", // tarjetas
+          "cream-border": "#ECE7DF",
 
-          gold: "#C9A961", // acento y filetes
-          "gold-soft": "#E3D2A6",
+          gold: "#E3A82B", // solo las estrellas y el ornamento del cierre
+          "gold-soft": "#F1D58F",
           "gold-dim": "#8A7328",
 
-          green: "#14442E", // el botón de reseña
-          "green-dark": "#0F3324",
+          // Botones e íconos. Blanco sobre este azul da 5,9:1.
+          blue: "#0B5ED7",
+          "blue-dark": "#0A4FB8",
+          "blue-wash": "#EAF2FE",
 
-          ink: "#1B1B18", // texto sobre crema
-          "ink-soft": "#54514A",
-          muted: "#8B8779",
+          ink: "#15171C", // texto principal
+          "ink-soft": "#3F4550", // texto secundario
+          muted: "#5B616B", // los grises chicos, con contraste AA
 
           text: "#F5F1E6", // texto sobre negro
           "text-muted": "#9A937F",
 
           /* ── La carta ──────────────────────────────────────────────────
-             Ambiente nocturno y sobrio: fondo casi negro, champagne apagado
-             como único acento y blanco roto para el texto. El dorado mate no
-             compite con la comida como competía el naranja, y sobre el fondo
-             oscuro da 9:1 de contraste: se lee igual con la luz del mediodía
-             pegando en la pantalla. */
-          night: "#181817", // fondo de la carta
-          "night-raised": "#20201F", // superficies sobre el fondo
-          "night-line": "#353432", // filete entre platos
-          "night-ink": "#F2EFE8", // blanco roto: nombres y textos
-          "night-soft": "#A9A6A0", // descripciones
-          "night-muted": "#8C8A84", // firmas y avisos, un escalón más abajo
+             Mismo estilo que la página: fondo blanco roto, tarjetas blancas,
+             texto oscuro y el azul como acento. Los nombres "night" y
+             "champagne" vienen de cuando la carta era oscura; se conservan
+             para no tocar cada clase que los usa. */
+          night: "#F7F5F1", // fondo de la carta (blanco roto)
+          "night-raised": "#FFFFFF", // tarjetas de categoría
+          "night-line": "#F0ECE5", // filete entre platos
+          "night-ink": "#15171C", // nombres y textos
+          "night-soft": "#5B616B", // descripciones
+          "night-muted": "#5B616B", // firmas y avisos
 
-          /* El acento. `light` y `deep` solo existen para los estados de un
-             botón (reposo / hover); el color que manda en toda la carta es
-             `champagne` a secas. */
-          champagne: "#C9B88A",
-          "champagne-light": "#D8CBA5",
-          "champagne-deep": "#B3A075",
+          // El acento de la carta pasó del champagne al azul de la página.
+          champagne: "#0B5ED7",
+          "champagne-light": "#0A4FB8",
+          "champagne-deep": "#0A4FB8",
         },
         // ── minimalist-ui ────────────────────────────────────────────────
         mn: {
@@ -170,7 +184,7 @@ const config: Config = {
         subtle: "0 1px 2px rgba(18,22,46,0.04)",
         card: "0 1px 2px rgba(18,22,46,0.04), 0 8px 24px -12px rgba(18,22,46,0.10)",
         pop: "0 12px 32px -12px rgba(18,22,46,0.22)",
-        "ex-glow": "0 0 0 3px rgba(109,91,246,0.14)",
+        "ex-glow": "0 0 0 3px rgba(27,191,216,0.18)",
       },
       fontSize: {
         // Escala para métricas: el número pesa más que su etiqueta.
@@ -183,9 +197,19 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(6px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "bar-grow": {
+          from: { transform: "scaleY(0)" },
+          to: { transform: "scaleY(1)" },
+        },
+        "bar-grow-x": {
+          from: { transform: "scaleX(0)" },
+          to: { transform: "scaleX(1)" },
+        },
       },
       animation: {
         "fade-up": "fade-up 600ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "bar-grow": "bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) both",
+        "bar-grow-x": "bar-grow-x 800ms cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

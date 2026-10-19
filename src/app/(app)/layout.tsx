@@ -8,6 +8,7 @@ import { GeistSans } from "geist/font/sans";
 import "@fontsource/anton/latin-400.css";
 import "../globals.css";
 
+import { SCRIPT_TEMA } from "@/lib/tema";
 import { sitioUrl } from "@/lib/utils";
 
 /**
@@ -54,7 +55,16 @@ export default async function AppLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    // suppressHydrationWarning: el script del tema le agrega la clase `dark`
+    // a <html> antes de hidratar, en las rutas del panel.
+    <html
+      lang={locale}
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+      </head>
       {/* Varias extensiones de Chrome (ColorZilla, gestores de contraseñas,
           traductores) le agregan atributos al <body> antes de que React
           hidrate, y React lo reporta como un error de hidratación que no es

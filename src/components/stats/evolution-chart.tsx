@@ -27,10 +27,15 @@ import type { SeriesPoint } from "@/db/queries/stats";
  * obligatoria, así que va siempre.
  */
 
-const COLOR_SCANS = "#6D5BF6";
-const COLOR_REVIEWS = "#D97706";
-const GRID = "#E3E6F2";
-const AXIS_TEXT = "#787E9C";
+// Cian de Toqia para las interacciones y azul noche para las que fueron a
+// Google: se distinguen por luminosidad (no solo por tono) y los dos pasan
+// 3:1 contra el blanco de la tarjeta.
+const COLOR_SCANS = "#0A91AD";
+// El azul noche se aclara en modo oscuro (sobre una tarjeta oscura no se
+// vería), así que, como la grilla y los ejes, sale de las variables del panel.
+const COLOR_REVIEWS = "rgb(var(--ex-chart-reviews))";
+const GRID = "rgb(var(--ex-border))";
+const AXIS_TEXT = "rgb(var(--ex-text-muted))";
 
 import { useTranslations } from "next-intl";
 
@@ -50,19 +55,22 @@ export function EvolutionChart({ data }: { data: SeriesPoint[] }) {
 
   if (data.length === 0 || maximo === 0) {
     return (
-      <div className="flex h-[260px] items-center justify-center text-sm text-ex-text-muted">
+      <div className="flex min-h-[260px] flex-1 items-center justify-center text-sm text-ex-text-muted">
         {t("sinEscaneosPeriodo")}
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <Leyenda />
 
       {/* Más alto en escritorio que en celular: en una pantalla chica, 240px
           de gráfico dejan la mitad de la página para una sola tarjeta. */}
-      <div className="h-[200px] w-full sm:h-[260px]">
+      {/* El gráfico va en una capa absoluta: así llena el alto que le dé la
+          tarjeta sin que el SVG empuje el tamaño del contenedor. */}
+      <div className="relative min-h-[200px] w-full flex-1 sm:min-h-[260px]">
+        <div className="absolute inset-0">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
             <CartesianGrid vertical={false} stroke={GRID} strokeOpacity={0.7} />
@@ -82,7 +90,7 @@ export function EvolutionChart({ data }: { data: SeriesPoint[] }) {
               tick={{ fill: AXIS_TEXT, fontSize: 11 }}
             />
             <Tooltip
-              cursor={{ fill: "rgba(109,91,246,0.07)" }}
+              cursor={{ fill: "rgba(27,191,216,0.08)" }}
               content={<ChartTooltip />}
             />
             {/* 2px de separación entre barras vecinas para que no se toquen. */}
@@ -104,6 +112,7 @@ export function EvolutionChart({ data }: { data: SeriesPoint[] }) {
             />
           </BarChart>
         </ResponsiveContainer>
+        </div>
       </div>
     </div>
   );

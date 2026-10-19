@@ -5,6 +5,7 @@ import {
   ChevronUp,
   EyeOff,
   Eye,
+  Languages,
   Plus,
   Settings2,
   Trash2,
@@ -27,6 +28,7 @@ import { SelectorDeIcono } from "@/components/landing/icon-selector";
 import { FileField } from "@/components/ui/file-field";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import type { MenuCategoryRow } from "@/db/queries/menu";
+import { palabrasProtegidas } from "@/lib/traduccion/marcas";
 import { cn } from "@/lib/utils";
 import {
   createCategory,
@@ -356,6 +358,8 @@ export function NewCategoryDialog({ locationId }: { locationId: number }) {
           <DialogBody className="space-y-4">
             <input type="hidden" name="locationId" value={locationId} />
 
+            <AyudaAsterisco />
+
             <div className="space-y-1.5">
               <Label htmlFor="cat-name">{t("nombre")}</Label>
               <Input
@@ -443,6 +447,8 @@ function EditCategoryDialog({
           <DialogBody className="space-y-4">
             <input type="hidden" name="id" value={categoria.id} />
             <input type="hidden" name="locationId" value={locationId} />
+
+            <AyudaAsterisco />
 
             <div className="space-y-1.5">
               <Label htmlFor={`c-name-${categoria.id}`}>{t("nombre")}</Label>
@@ -741,6 +747,8 @@ function ItemFields({
 
   return (
     <>
+      <AyudaAsterisco />
+
       <div className="grid grid-cols-[1fr_120px] gap-3">
         <div className="space-y-1.5">
           <Label htmlFor={`i-name-${id}`}>{t("nombre")}</Label>
@@ -793,6 +801,73 @@ function ItemFields({
 }
 
 /* ── Piezas chicas ───────────────────────────────────────────────────────── */
+
+/**
+ * Recordatorio del asterisco en cada formulario de la carta, para que nadie
+ * tenga que acordarse: el nombre y la descripción se traducen solos, y una
+ * palabra con `*` delante queda igual en todos los idiomas.
+ *
+ * Escucha lo que se escribe en su formulario y muestra en vivo qué palabras
+ * quedan protegidas, así se ve enseguida si el asterisco quedó bien puesto.
+ */
+function AyudaAsterisco() {
+  const t = useTranslations("CartaAdmin");
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [palabras, setPalabras] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    const form = ref.current?.closest("form");
+    if (!form) return;
+
+    const revisar = () => {
+      const textos = Array.from(
+        form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+          'input[name="name"], input[name="description"], textarea[name="description"]'
+        ),
+        (campo) => campo.value
+      );
+      setPalabras(palabrasProtegidas(textos.join(" ")));
+    };
+
+    revisar();
+    form.addEventListener("input", revisar);
+    return () => form.removeEventListener("input", revisar);
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className="flex gap-3 rounded-xl border border-ex-blue/15 bg-ex-blue-wash/60 px-3.5 py-3"
+    >
+      <Languages className="mt-0.5 size-4 shrink-0 text-ex-blue" aria-hidden />
+      <div className="min-w-0 space-y-1.5">
+        <p className="text-[12.5px] leading-relaxed text-ex-text-secondary">
+          {t.rich("traduccionAyuda", {
+            code: (trozo) => (
+              <code className="rounded-[5px] border border-ex-border bg-white dark:bg-ex-elevated px-1.5 py-px font-mono text-[12px] font-semibold text-ex-text">
+                {trozo}
+              </code>
+            ),
+          })}
+        </p>
+        {palabras.length > 0 ? (
+          <p aria-live="polite" className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-ex-text">
+            {t("noSeTraducen")}
+            {palabras.map((palabra) => (
+              <span
+                key={palabra}
+                className="rounded-pill bg-white dark:bg-ex-elevated px-2 py-0.5 font-mono text-[11.5px] font-semibold text-ex-blue-deep ring-1 ring-ex-blue/20"
+              >
+                {palabra}
+              </span>
+            ))}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 
 function IconButton({
   title,

@@ -1,5 +1,6 @@
 import { SelectorIdioma } from "@/components/landing/selector-idioma";
 import { PanelNav, type NavItem } from "@/components/layout/panel-nav";
+import { TemaDelPanel } from "@/components/layout/theme-toggle";
 import { TimezoneLocator } from "@/components/layout/timezone-locator";
 
 /**
@@ -40,6 +41,11 @@ export function PanelShell({
           porque ese layout también envuelve la landing y la carta públicas,
           donde no hay ningún motivo para pedirle ubicación a un cliente. */}
       <TimezoneLocator />
+
+      {/* Modo oscuro: pone la clase `dark` en <html> mientras el panel está
+          montado y la saca al salir. Va antes del PanelNav para que sus
+          botones ya encuentren el tema aplicado. */}
+      <TemaDelPanel />
 
       <PanelNav
         title={title}

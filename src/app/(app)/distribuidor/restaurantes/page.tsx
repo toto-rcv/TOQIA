@@ -1,21 +1,15 @@
+import { TriangleAlert } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { Pastilla, pct, type TonoDePastilla } from "@/components/admin/filas";
 import { PageHeader } from "@/components/admin/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import {
-  EmptyState,
-  RowCard,
-  RowField,
-  RowFields,
-  Table,
-  Td,
-  Th,
-  Thead,
-  Tr,
-} from "@/components/ui/table";
-import { listAccounts } from "@/db/queries/accounts";
+import { EmptyState } from "@/components/ui/table";
+import { listAccountIdsOfDistributor, listAccounts } from "@/db/queries/accounts";
+import { listLocations } from "@/db/queries/locations";
+import { getAccountPeriodStats } from "@/db/queries/stats";
 import { requireDistributor } from "@/lib/session";
+import { buildPeriod } from "@/lib/time";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { getViewerTimeZone } from "@/lib/timezone-server";
 import { DeleteAccountDialog, NuevoRestauranteDialog } from "./dialogs";
@@ -31,43 +25,54 @@ export async function generateMetadata() {
 export const dynamic = "force-dynamic";
 
 /** El tono es visual; el nombre del estado sale de las traducciones. */
-const ETIQUETA_ESTADO: Record<
-  string,
-  { clave: string; tone: "active" | "inactive" | "warning" | "danger" }
-> = {
-  trial: { clave: "estadoPrueba", tone: "warning" },
-  active: { clave: "estadoActiva", tone: "active" },
-  past_due: { clave: "estadoImpaga", tone: "warning" },
-  cancelled: { clave: "estadoCancelada", tone: "danger" },
+const ESTADOS: Record<string, { clave: string; tono: TonoDePastilla }> = {
+  trial: { clave: "estadoPrueba", tono: "azul" },
+  active: { clave: "estadoActiva", tono: "verde" },
+  past_due: { clave: "estadoImpaga", tono: "ambar" },
+  cancelled: { clave: "estadoCancelada", tono: "gris" },
 };
 
+/**
+ * Las empresas del distribuidor, una tarjeta por empresa: estado de la
+ * suscripción, cuántos locales y pulseras tiene, cómo rindió en los últimos
+ * 30 días y, si hay algo que la frena, un aviso con qué es.
+ */
 export default async function RestaurantesPage() {
   const user = await requireDistributor();
 
   // El filtro sale de la sesión, no de la URL.
-  const [cuentas, t, tc, locale, timeZone] = await Promise.all([
+  const accountIds = await listAccountIdsOfDistributor(user.id);
+  const [cuentas, locales, porCuenta, t, tc, ts, locale, timeZone] = await Promise.all([
     listAccounts({ distributorId: user.id }),
+    listLocations({ accountIds }),
+    getAccountPeriodStats({ accountIds }, buildPeriod("30d")),
     getTranslations("Distribuidor"),
     getTranslations("Cuentas"),
+    getTranslations("Stats"),
     getLocale(),
     getViewerTimeZone(),
   ]);
+  const ahora = Date.now();
 
-  /** El estado de suscripción, ya traducido. */
-  function estadoDe(valor: string) {
-    const estado = ETIQUETA_ESTADO[valor];
-    return {
-      label: estado ? tc(estado.clave) : valor,
-      tone: estado?.tone ?? ("inactive" as const),
-    };
+  /** Lo primero que frena a la empresa, o null si está todo bien. */
+  function avisoDe(cuenta: (typeof cuentas)[number], interacciones: number): string | null {
+    if (cuenta.subscriptionStatus === "past_due") return t("avisoImpaga");
+    if (cuenta.subscriptionExpiresAt && new Date(cuenta.subscriptionExpiresAt).getTime() < ahora) {
+      return t("avisoVencida");
+    }
+    const sinResena = locales.filter(
+      (local) => local.accountId === cuenta.id && local.active && !local.googleReviewUrl
+    );
+    if (sinResena.length === 1) return t("avisoLocalSinResena", { local: sinResena[0]!.name });
+    if (sinResena.length > 1) return t("avisoLocalesSinResena", { n: sinResena.length });
+    if (cuenta.braceletCount === 0) return t("avisoSinPulseras");
+    if (interacciones === 0 && cuenta.scanCount === 0) return t("avisoSinInteracciones");
+    return null;
   }
 
   return (
     <>
-      <PageHeader
-        title={t("restaurantes")}
-        subtitle={t("subtituloRestaurantes")}
-      >
+      <PageHeader title={t("restaurantes")} subtitle={t("subtituloRestaurantes")}>
         <NuevoRestauranteDialog />
       </PageHeader>
 
@@ -76,108 +81,79 @@ export default async function RestaurantesPage() {
           <EmptyState>{t("sinRestaurantes")}</EmptyState>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          {/* Tabla en escritorio */}
-          <div className="hidden sm:block">
-            <Table>
-              <Thead>
-                <tr>
-                  <Th>{t("colRestaurante")}</Th>
-                  <Th className="w-[120px]">{tc("colSuscripcion")}</Th>
-                  <Th className="w-[110px]">{t("colAlta")}</Th>
-                  <Th className="w-[90px] text-right">{t("locales")}</Th>
-                  <Th className="w-[90px] text-right">{t("pulseras")}</Th>
-                  <Th className="w-[100px] text-right">{t("escaneos")}</Th>
-                  <Th className="w-[70px] text-right">{tc("colAcciones")}</Th>
-                </tr>
-              </Thead>
-              <tbody>
-                {cuentas.map((cuenta) => {
-                  const estado = estadoDe(cuenta.subscriptionStatus);
+        <ul className="grid gap-3.5 [grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))]">
+          {cuentas.map((cuenta, i) => {
+            const estado = ESTADOS[cuenta.subscriptionStatus];
+            const datos = porCuenta.get(cuenta.id) ?? { scans: 0, reviewClicks: 0 };
+            const aviso = cuenta.active ? avisoDe(cuenta, datos.scans) : null;
 
-                  return (
-                    <Tr
-                      key={cuenta.id}
-                      className={cuenta.active ? undefined : "opacity-60"}
-                    >
-                      <Td>
-                        <span className="block truncate text-[13px] font-medium text-ex-text">
-                          {cuenta.name}
-                        </span>
-                        <span className="block truncate font-mono text-[10px] text-ex-text-disabled">
-                          {cuenta.slug}
-                        </span>
-                      </Td>
-                      <Td>
-                        <Badge tone={estado.tone}>{estado.label}</Badge>
-                      </Td>
-                      <Td className="num text-[11px]">
-                        {formatDate(cuenta.createdAt, locale, timeZone)}
-                      </Td>
-                      <Td className="num text-right text-sm">
-                        {formatNumber(cuenta.locationCount, locale)}
-                      </Td>
-                      <Td className="num text-right text-sm">
-                        {formatNumber(cuenta.braceletCount, locale)}
-                      </Td>
-                      <Td className="num text-right text-sm text-ex-text">
-                        {formatNumber(cuenta.scanCount, locale)}
-                      </Td>
-                      <Td>
-                        <div className="flex justify-end">
-                          <DeleteAccountDialog cuenta={cuenta} />
-                        </div>
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </tbody>
-            </Table>
-          </div>
-
-          {/* Tarjetas en celular: seis columnas no entran en 390px. */}
-          <ul className="sm:hidden">
-            {cuentas.map((cuenta) => {
-              const estado = estadoDe(cuenta.subscriptionStatus);
-
-              return (
-                <RowCard
-                  key={cuenta.id}
-                  className={cuenta.active ? undefined : "opacity-60"}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-medium text-ex-text">
-                        {cuenta.name}
-                      </p>
-                      <p className="truncate font-mono text-[10px] text-ex-text-disabled">
-                        {cuenta.slug}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge tone={estado.tone}>{estado.label}</Badge>
-                      <DeleteAccountDialog cuenta={cuenta} />
-                    </div>
+            return (
+              <li
+                key={cuenta.id}
+                className={
+                  "flex animate-fade-up flex-col gap-3.5 rounded-[20px] border border-ex-border bg-ex-surface p-[18px] shadow-card " +
+                  (cuenta.active ? "" : "opacity-60")
+                }
+                style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
+              >
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="grid size-[46px] shrink-0 place-items-center rounded-[13px] bg-ex-ink text-[17px] font-semibold text-ex-cyan"
+                  >
+                    {cuenta.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[16px] font-semibold text-ex-text">{cuenta.name}</p>
+                    <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[12.5px] text-ex-text-muted">
+                      <span className="truncate">{cuenta.businessType || t("empresaGenerica")}</span>
+                      <Pastilla tono={cuenta.active ? (estado?.tono ?? "gris") : "gris"}>
+                        {cuenta.active
+                          ? estado
+                            ? tc(estado.clave)
+                            : cuenta.subscriptionStatus
+                          : t("deBaja")}
+                      </Pastilla>
+                    </p>
                   </div>
+                  <DeleteAccountDialog cuenta={cuenta} />
+                </div>
 
-                  <RowFields className="grid-cols-3">
-                    <RowField label={t("locales")}>
-                      {formatNumber(cuenta.locationCount, locale)}
-                    </RowField>
-                    <RowField label={t("pulseras")}>
-                      {formatNumber(cuenta.braceletCount, locale)}
-                    </RowField>
-                    <RowField label={t("escaneos")}>
-                      <span className="font-semibold text-ex-text">
-                        {formatNumber(cuenta.scanCount, locale)}
-                      </span>
-                    </RowField>
-                  </RowFields>
-                </RowCard>
-              );
-            })}
-          </ul>
-        </Card>
+                <dl className="grid grid-cols-4 rounded-[14px] bg-ex-elevated px-1 py-2.5 text-center">
+                  {[
+                    { etiqueta: t("locales"), valor: formatNumber(cuenta.locationCount, locale) },
+                    { etiqueta: t("pulseras"), valor: formatNumber(cuenta.braceletCount, locale) },
+                    { etiqueta: t("interacciones30"), valor: formatNumber(datos.scans, locale) },
+                    { etiqueta: ts("colConversion"), valor: pct(datos.reviewClicks, datos.scans, locale), acento: true },
+                  ].map((item) => (
+                    <div key={item.etiqueta} className="flex min-w-0 flex-col-reverse gap-0.5">
+                      <dt className="truncate px-0.5 text-[11px] text-ex-text-muted">{item.etiqueta}</dt>
+                      <dd
+                        className={
+                          "text-[18px] font-semibold tabular-nums " +
+                          (item.acento ? "text-ex-blue" : "text-ex-text")
+                        }
+                      >
+                        {item.valor}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                {aviso ? (
+                  <p className="flex gap-2 rounded-xl bg-[#FFF8EB] dark:bg-[#2A2113] px-3 py-2.5 text-[13px] leading-snug text-[#5C3D00] dark:text-[#F2D8A0]">
+                    <TriangleAlert className="mt-px size-4 shrink-0 text-[#B7791F] dark:text-[#F0A23B]" aria-hidden />
+                    {aviso}
+                  </p>
+                ) : null}
+
+                <p className="text-[12.5px] text-ex-text-muted">
+                  {t("altaEl", { fecha: formatDate(cuenta.createdAt, locale, timeZone) })}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </>
   );

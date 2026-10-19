@@ -28,10 +28,13 @@ export function ColocarSelect({
   braceletId,
   locationId,
   locales,
+  id,
 }: {
   braceletId: number;
   locationId: number | null;
   locales: LocalOption[];
+  /** Para asociarlo a una etiqueta visible. */
+  id?: string;
 }) {
   const t = useTranslations("Distribuidor");
   const router = useRouter();
@@ -65,8 +68,12 @@ export function ColocarSelect({
         value={valor}
         onChange={(event) => cambiar(event.target.value)}
         disabled={pending}
-        aria-label={t("localDeLaPulsera")}
-        className="text-[12px]"
+        id={id}
+        aria-label={id ? undefined : t("localDeLaPulsera")}
+        className={
+          "h-11 rounded-xl text-[14px] " +
+          (valor ? "" : "border-[#F0D49B] dark:border-[#5C4720] bg-[#FFFDF7] dark:bg-[#211B10] text-ex-text-secondary")
+        }
       >
         <option value="">{t("enStock")}</option>
         {locales.map((local) => (

@@ -1,9 +1,21 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { Buscador } from "@/components/admin/buscador";
+import {
+  Acciones,
+  AvisoAmbar,
+  BarraDeFiltros,
+  ChipsDeFiltro,
+  Fila,
+  Identidad,
+  ListaDeFilas,
+  Pastilla,
+  conParametro,
+  type TonoDePastilla,
+} from "@/components/admin/filas";
 import { PageHeader } from "@/components/admin/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { EmptyState, Table, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { EmptyState } from "@/components/ui/table";
 import { listAccountOptions } from "@/db/queries/accounts";
 import { listUsers } from "@/db/queries/users";
 import { requireAdmin } from "@/lib/session";
@@ -22,16 +34,25 @@ export async function generateMetadata() {
 export const dynamic = "force-dynamic";
 
 /** El tono es visual; el nombre del rol sale de las traducciones. */
-const ROLES: Record<string, { clave: string; tone: "accent" | "warning" | "inactive" }> = {
-  admin: { clave: "rolAdmin", tone: "accent" },
-  distributor: { clave: "rolDistribuidor", tone: "warning" },
-  restaurant: { clave: "rolEmpresa", tone: "inactive" },
+const ROLES: Record<string, { clave: string; filtro: string; tono: TonoDePastilla }> = {
+  admin: { clave: "rolAdmin", filtro: "opcionAdmin", tono: "noche" },
+  distributor: { clave: "rolDistribuidor", filtro: "opcionDistribuidor", tono: "indigo" },
+  restaurant: { clave: "rolEmpresa", filtro: "opcionEmpresa", tono: "cian" },
 };
 
-export default async function AdminUsersPage() {
+/**
+ * Usuarios: quién puede entrar al sistema y con qué rol. Arriba avisa si hay
+ * algún usuario de empresa sin cuenta asignada, que entra y no ve nada.
+ */
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; rol?: string }>;
+}) {
   const actual = await requireAdmin();
 
-  const [usuarios, cuentas, t, locale, timeZone] = await Promise.all([
+  const [params, usuarios, cuentas, t, locale, timeZone] = await Promise.all([
+    searchParams,
     listUsers(),
     listAccountOptions(),
     getTranslations("Usuarios"),
@@ -39,86 +60,123 @@ export default async function AdminUsersPage() {
     getViewerTimeZone(),
   ]);
 
+  const rol = params.rol && params.rol in ROLES ? params.rol : null;
+  const texto = (params.q ?? "").trim().toLocaleLowerCase(locale);
+  const visibles = usuarios
+    .filter((usuario) => !rol || usuario.role === rol)
+    .filter(
+      (usuario) =>
+        !texto ||
+        [usuario.name, usuario.email, usuario.accountName]
+          .filter(Boolean)
+          .some((valor) => String(valor).toLocaleLowerCase(locale).includes(texto))
+    );
+
+  const sinCuenta = usuarios.filter(
+    (usuario) => usuario.role === "restaurant" && usuario.accountId === null
+  ).length;
+
   return (
     <>
-      <PageHeader
-        title={t("titulo")}
-        subtitle={t("subtitulo")}
-      >
+      <PageHeader title={t("titulo")} subtitle={t("subtitulo")}>
         <NewUserDialog accounts={cuentas} />
       </PageHeader>
 
-      {usuarios.length === 0 ? (
+      <BarraDeFiltros>
+        <Buscador placeholder={t("buscarPlaceholder")} etiqueta={t("buscar")} />
+        <ChipsDeFiltro
+          etiqueta={t("colRol")}
+          items={[
+            {
+              clave: "todos",
+              label: t("filtroTodos"),
+              n: usuarios.length,
+              href: conParametro("/admin/usuarios", params, "rol", null),
+              activo: rol === null,
+            },
+            ...Object.entries(ROLES).map(([clave, datos]) => ({
+              clave,
+              label: t(datos.filtro),
+              n: usuarios.filter((usuario) => usuario.role === clave).length,
+              href: conParametro("/admin/usuarios", params, "rol", clave),
+              activo: rol === clave,
+            })),
+          ]}
+        />
+      </BarraDeFiltros>
+
+      {sinCuenta > 0 ? <AvisoAmbar>{t("avisoSinCuenta", { n: sinCuenta })}</AvisoAmbar> : null}
+
+      {visibles.length === 0 ? (
         <Card>
-          <EmptyState>{t("sinUsuarios")}</EmptyState>
+          <EmptyState>{usuarios.length === 0 ? t("sinUsuarios") : t("sinResultados")}</EmptyState>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <Table>
-            <Thead>
-              <tr>
-                <Th>{t("colNombre")}</Th>
-                <Th className="w-[260px]">{t("colEmail")}</Th>
-                <Th className="w-[130px]">{t("colRol")}</Th>
-                <Th className="w-[220px]">{t("colCuenta")}</Th>
-                <Th className="w-[120px]">{t("colAlta")}</Th>
-                <Th className="w-[110px] text-right">{t("colAcciones")}</Th>
-              </tr>
-            </Thead>
-            <tbody>
-              {usuarios.map((usuario) => {
-                const rol = ROLES[usuario.role];
-                const etiquetaDeRol = rol ? t(rol.clave) : usuario.role;
-                const tonoDeRol = rol?.tone ?? ("inactive" as const);
+        <ListaDeFilas
+          pie={
+            <p className="px-[18px] py-3 text-[13px] text-ex-text-muted">
+              {t("pieLista", { n: visibles.length })}
+            </p>
+          }
+        >
+          {visibles.map((usuario, i) => {
+            const datosDeRol = ROLES[usuario.role];
+            const esVos = usuario.id === actual.id;
+            const sinAsignar = usuario.role === "restaurant" && usuario.accountId === null;
 
-                return (
-                  <Tr key={usuario.id}>
-                    <Td className="text-sm text-ex-text">
-                      {usuario.name}
-                      {usuario.id === actual.id ? (
-                        <span className="ml-2 font-mono text-[10px] text-ex-text-disabled">
-                          {t("vos")}
-                        </span>
-                      ) : null}
-                    </Td>
-                    <Td className="font-mono text-xs">{usuario.email}</Td>
-                    <Td>
-                      <Badge tone={tonoDeRol}>{etiquetaDeRol}</Badge>
-                    </Td>
-                    <Td className="text-xs">
-                      {usuario.accountName ?? (
-                        <span className="text-ex-text-disabled">—</span>
-                      )}
-                    </Td>
-                    <Td className="num text-[11px]">{formatDate(usuario.createdAt, locale, timeZone)}</Td>
-                    <Td>
-                      <div className="flex justify-end gap-1.5">
-                        <EditUserDialog
-                          usuario={{
-                            id: usuario.id,
-                            name: usuario.name,
-                            email: usuario.email,
-                            role: usuario.role,
-                            accountId: usuario.accountId,
-                          }}
-                          accounts={cuentas}
-                          esVos={usuario.id === actual.id}
-                        />
-                        <DeleteUserDialog
-                          usuario={{ id: usuario.id, name: usuario.name }}
-                          esVos={usuario.id === actual.id}
-                        />
-                      </div>
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        </Card>
+            return (
+              <Fila key={usuario.id} indice={i}>
+                <Identidad
+                  className="flex-[1_1_260px]"
+                  forma="redonda"
+                  tono={usuario.role === "restaurant" ? "claro" : "oscuro"}
+                  avatar={usuario.name.charAt(0).toLocaleUpperCase(locale)}
+                  titulo={usuario.name}
+                  extra={esVos ? <Pastilla tono="gris">{t("vos")}</Pastilla> : null}
+                  subtitulo={usuario.email}
+                />
+
+                <span className="flex-[0_0_120px]">
+                  <Pastilla tono={datosDeRol?.tono ?? "gris"}>
+                    {datosDeRol ? t(datosDeRol.clave) : usuario.role}
+                  </Pastilla>
+                </span>
+
+                <span
+                  className={
+                    "min-w-0 flex-[1_1_180px] truncate text-[13.5px] " +
+                    (sinAsignar ? "font-medium text-[#8A5A00] dark:text-[#F2C46D]" : "text-ex-text-secondary")
+                  }
+                >
+                  {usuario.accountName ?? (sinAsignar ? t("sinCuentaAsignada") : "—")}
+                </span>
+
+                <span className="flex-[0_0_120px] text-[12.5px] tabular-nums text-ex-text-muted">
+                  {t("altaEl", { fecha: formatDate(usuario.createdAt, locale, timeZone) })}
+                </span>
+
+                <Acciones>
+                  <EditUserDialog
+                    usuario={{
+                      id: usuario.id,
+                      name: usuario.name,
+                      email: usuario.email,
+                      role: usuario.role,
+                      accountId: usuario.accountId,
+                    }}
+                    accounts={cuentas}
+                    esVos={esVos}
+                  />
+                  <DeleteUserDialog
+                    usuario={{ id: usuario.id, name: usuario.name }}
+                    esVos={esVos}
+                  />
+                </Acciones>
+              </Fila>
+            );
+          })}
+        </ListaDeFilas>
       )}
-
-      <p className="mt-4 text-[11px] text-ex-text-muted">{t("aviso")}</p>
     </>
   );
 }

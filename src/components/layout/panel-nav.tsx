@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   BarChart3,
   Building2,
   CreditCard,
@@ -10,7 +11,6 @@ import {
   LayoutGrid,
   type LucideIcon,
   Nfc,
-  ScanLine,
   Wrench,
   Store,
   UserRound,
@@ -21,6 +21,7 @@ import {
 import * as React from "react";
 
 import { SignOutButton } from "@/components/admin/sign-out-button";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { cn } from "@/lib/utils";
 
 export type NavItem = {
@@ -40,7 +41,7 @@ const ICONOS = {
   estadisticas: BarChart3,
   pulseras: Nfc,
   camareros: Users,
-  escaneos: ScanLine,
+  escaneos: Activity,
   carta: UtensilsCrossed,
   pagina: Store,
   cuentas: Building2,
@@ -149,7 +150,10 @@ export function PanelNav({
           <p className="mb-2 hidden truncate text-[11px] text-ex-text-muted lg:block">
             {email}
           </p>
-          <SignOutButton />
+          <div className="space-y-1">
+            <ThemeToggle />
+            <SignOutButton />
+          </div>
         </div>
       </aside>
 
@@ -243,7 +247,10 @@ export function PanelNav({
 
             <div className="border-t border-ex-border-subtle px-5 pt-3">
               <p className="mb-2 truncate text-[11px] text-ex-text-muted">{email}</p>
-              <SignOutButton />
+              <div className="space-y-1">
+                <ThemeToggle />
+                <SignOutButton />
+              </div>
             </div>
           </div>
         </div>
@@ -282,13 +289,16 @@ function Marca({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span
+      {/* El isotipo de Toqia, el mismo del sitio. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/marca/toqia-isotipo.webp"
+        alt=""
         aria-hidden
-        className="grid size-8 shrink-0 place-items-center rounded-control bg-ex-blue
-                   text-[13px] font-bold text-white"
-      >
-        T
-      </span>
+        width={320}
+        height={227}
+        className="h-7 w-auto shrink-0 select-none"
+      />
 
       <div className={cn("min-w-0", compacta ? "" : "hidden lg:block")}>
         <p className="truncate text-[13px] font-semibold leading-tight text-ex-text">

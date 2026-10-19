@@ -34,7 +34,7 @@ export function LocationPicker({
           className={cn(
             "rounded-[3px] px-3 py-1.5 text-xs transition-colors",
             local.id === current
-              ? "bg-ex-blue-deep text-white"
+              ? "bg-ex-blue-deep text-white dark:text-ex-ink"
               : "text-ex-text-muted hover:text-ex-text"
           )}
         >

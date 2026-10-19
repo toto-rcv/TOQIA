@@ -1,3 +1,4 @@
+import { Languages } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/table";
@@ -100,6 +101,26 @@ export default async function CartaPanelPage({
           basePath="/panel/carta"
         />
       ) : null}
+
+      {/* Cómo funciona la traducción, a la vista de quien carga la carta: es
+          donde se decide qué palabra no tiene que traducirse. */}
+      <div className="mb-4 flex items-start gap-3 rounded-card border border-[#D3F0F5] dark:border-ex-border bg-ex-surface px-4 py-3.5 shadow-subtle">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-ex-blue-wash text-ex-blue">
+          <Languages className="size-[18px]" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[14px] font-semibold text-ex-text">{t("traduccionTitulo")}</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ex-text-secondary">
+            {t.rich("traduccionAyuda", {
+              code: (trozo) => (
+                <code className="rounded-[5px] bg-ex-navy px-1.5 py-px font-mono text-[12px] text-ex-text">
+                  {trozo}
+                </code>
+              ),
+            })}
+          </p>
+        </div>
+      </div>
 
       <MenuHeaderCard
         key={`cabecera-${elegido.id}`}
