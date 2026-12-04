@@ -84,6 +84,7 @@ Pestaña **Environment Variables**. Mirá con atención la columna
 | `NEXT_PUBLIC_APP_URL` | `https://toqia.surcodes.com` | **✓** |
 | `REDIRECT_CACHE_TTL_SECONDS` | `60` | ✗ |
 | `APP_UTC_OFFSET_HOURS` | `-3` | ✗ |
+| `TRUSTED_PROXY_HOPS` | `1` (`2` si hay Cloudflare con proxy delante) | ✗ |
 | `NODE_ENV` | `production` | ✗ |
 
 Generá los secretos en tu máquina:
@@ -154,10 +155,18 @@ BETTER_AUTH_SECRET="el mismo que pusiste en Coolify"
 BETTER_AUTH_URL="https://toqia.surcodes.com"
 NEXT_PUBLIC_APP_URL="https://toqia.surcodes.com"
 IP_HASH_SALT="el mismo que pusiste en Coolify"
+NODE_ENV="production"
 SEED_ADMIN_EMAIL="tu-email-real@dominio.com"
 SEED_ADMIN_PASSWORD="una contraseña fuerte y distinta a la de desarrollo"
 SEED_ADMIN_NAME="Tu Nombre"
 ```
+
+> **Qué hace la semilla en producción.** Sin `SEED_DEMO` crea **solo el usuario
+> admin**: nada de distribuidor, cuentas, locales ni escaneos de ejemplo.
+> Exige `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` (12 caracteres o más; no
+> acepta `admin1234`) y, si falta algo, corta **antes de conectarse** a la base.
+> No lleves `SEED_DEMO` a este archivo: con `NODE_ENV="production"` la semilla
+> la rechaza igual. La contraseña no se imprime en la consola.
 
 > `BETTER_AUTH_SECRET` tiene que ser **el mismo** que en Coolify: el hash de la
 > contraseña del admin depende de él. Si no coincide, el usuario se crea pero no
@@ -185,6 +194,66 @@ cuestión de días.
 ```powershell
 Remove-Item .env.produccion
 ```
+
+> **Si la semilla ya se corrió contra producción con una versión anterior**
+> (que siempre cargaba datos demo), en la base quedaron usuarios con
+> contraseñas conocidas (`*@toqia.local`, y el admin `admin@toqia.local` /
+> `admin1234` si no definiste `SEED_ADMIN_*`), cuentas y locales de ejemplo y
+> ~400 escaneos falsos. Hay que limpiarlos. Con la base abierta como en el paso
+> **a**, hacé primero un backup (sección 7) y **revisá** qué hay antes de borrar:
+>
+> ```sql
+> -- 1. Revisar (no borra nada)
+> SELECT id, email, role, accountId FROM user WHERE email LIKE '%@toqia.local';
+> SELECT id, name, slug, distributor_id FROM accounts
+>  WHERE slug IN ('grupo-gastronomico-norte', 'nikkei-palermo');
+> SELECT id, name, slug, account_id FROM locations
+>  WHERE slug IN ('la-parrilla-del-centro', 'la-parrilla-vicente-lopez',
+>                 'sushi-nikkei-palermo');
+> SELECT COUNT(*) FROM scans WHERE account_id IN
+>   (SELECT id FROM accounts WHERE slug IN ('grupo-gastronomico-norte', 'nikkei-palermo'));
+> -- Cuentas REALES que hayan quedado asignadas al distribuidor de demo:
+> SELECT id, name FROM accounts
+>  WHERE distributor_id IN (SELECT id FROM user WHERE email LIKE '%@toqia.local')
+>    AND slug NOT IN ('grupo-gastronomico-norte', 'nikkei-palermo');
+> -- Pulseras asignadas al distribuidor de demo (no tienen clave foránea):
+> SELECT id, code FROM bracelets
+>  WHERE distributor_id IN (SELECT id FROM user WHERE email LIKE '%@toqia.local');
+> -- Admin de versiones aún más viejas del .env.example:
+> SELECT id, email, role FROM user WHERE email LIKE '%@pulseras.local';
+> ```
+>
+> Si esas cuentas son solo de demo (ningún cliente real las usa), borralas en
+> una transacción. El esquema tiene `ON DELETE CASCADE`: borrar la cuenta
+> borra sus locales, y con ellos camareros, pulseras, cartas, archivos y
+> escaneos; borrar el usuario borra sus sesiones y credenciales.
+>
+> ```sql
+> START TRANSACTION;
+> DELETE FROM accounts
+>  WHERE slug IN ('grupo-gastronomico-norte', 'nikkei-palermo');
+> UPDATE accounts SET distributor_id = NULL
+>  WHERE distributor_id IN (SELECT id FROM (SELECT id FROM user
+>        WHERE email LIKE '%@toqia.local') AS demo);
+> UPDATE bracelets SET distributor_id = NULL
+>  WHERE distributor_id IN (SELECT id FROM (SELECT id FROM user
+>        WHERE email LIKE '%@toqia.local') AS demo);
+> DELETE FROM user WHERE email LIKE '%@toqia.local';
+> -- Si apareció un admin@pulseras.local con admin1234, borralo también
+> -- (o cambiale la contraseña) una vez que tengas el admin real.
+> -- Repetí las consultas de revisión: tienen que volver vacías. Si todo cuadra:
+> COMMIT;   -- si algo no cuadra: ROLLBACK;
+> ```
+>
+> Notas:
+>
+> - Si `admin@toqia.local` era tu único admin, **primero** creá el real con la
+>   semilla nueva y entrá con él; recién después borrá.
+> - `content_translations` no tiene clave foránea: pueden quedar traducciones
+>   huérfanas de los locales y platos de demo. No molestan, pero se pueden
+>   limpiar después.
+> - Los nombres de tabla y columna salen de `src/db/schema.ts`; si el esquema
+>   cambió, verificalos ahí antes de correr nada.
 
 ---
 
@@ -262,9 +331,15 @@ usando el **host interno** de Coolify y no `localhost`.
 exactamente el dominio con `https://`, sin barra final. Las cookies de sesión son
 `secure` en producción y no viajan si el origen no coincide.
 
-**Todos los escaneos tienen el mismo `ip_hash`.** El proxy no está pasando
-`X-Forwarded-For`. Traefik lo hace por defecto en Coolify; si metiste otro proxy
-adelante (Cloudflare, por ejemplo), revisá esa capa.
+**Todos los escaneos tienen el mismo `ip_hash`.** La app toma la IP de la última
+entrada de `X-Forwarded-For` (la que agrega el proxy), o de la N-ésima desde el
+final con `TRUSTED_PROXY_HOPS=N`. Traefik la agrega por defecto en Coolify. Si
+metiste Cloudflare con proxy delante, todas las IPs van a ser de Cloudflare:
+poné `TRUSTED_PROXY_HOPS=2` y configurá Traefik para que confíe en los rangos
+de Cloudflare (`forwardedHeaders.trustedIPs`). No uses `forwardedHeaders.insecure`. Con `2`, el servidor de origen tiene que aceptar SOLO conexiones desde los rangos de Cloudflare (firewall); si no, quien entre directo al origen puede volver a falsificar su IP.
+Con `TRUSTED_PROXY_HOPS=0` no hay IP confiable: el freno del login solo cuenta
+por email (30 fallos) y se desactivan los contadores por IP + email (7) y por IP
+(50). Usá 0 únicamente si la app está expuesta sin proxy.
 
 **Cambiar algo de la página del local tarda en verse.** Hasta 60 segundos si el
 cambio no pasó por un panel. Desde el panel es inmediato, porque invalida el

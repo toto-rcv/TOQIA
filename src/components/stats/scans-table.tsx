@@ -190,7 +190,7 @@ function MarcaDeResena({
  * al sistema y al navegador, que es lo único accionable ("mis clientes entran
  * casi todos desde iPhone").
  */
-function dispositivo(userAgent: string | null): string {
+export function dispositivo(userAgent: string | null): string {
   if (!userAgent) return "—";
 
   const sistema = /iPhone|iPad|iPod/i.test(userAgent)

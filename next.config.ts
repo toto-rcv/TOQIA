@@ -28,8 +28,8 @@ const nextConfig: NextConfig = {
   // Next agregue headers innecesarios en cada respuesta.
   poweredByHeader: false,
 
-  // Confiamos en el reverse proxy (Caddy) para los headers X-Forwarded-*.
-  // Ver src/lib/request-ip.ts para cómo se resuelve la IP real.
+  // La IP real sale de X-Forwarded-For contando desde el final, según cuántos
+  // proxies de confianza hay delante (TRUSTED_PROXY_HOPS). Ver src/lib/request-ip.ts.
   experimental: {
     // Server Actions: el panel las usa para todas las mutaciones.
     // El límite tiene que dar para el formulario de la landing completo, que

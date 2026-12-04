@@ -1,4 +1,5 @@
 import {
+  Gift,
   ArrowDownRight,
   ArrowUpRight,
   CalendarDays,
@@ -103,6 +104,7 @@ const ICONO_DE_ACCION: Record<Accion, LucideIcon | null> = {
   reservar: CalendarDays,
   web: Globe,
   instagram: null,
+  club: Gift,
 };
 
 function IconoDeAccion({ accion, className }: { accion: Accion | "google"; className?: string }) {
@@ -245,7 +247,7 @@ export async function ResumenDeNegocio({
   ];
 
   return (
-    <section className="relative mb-4 flex animate-fade-up flex-col gap-5 overflow-hidden rounded-[22px] bg-ex-ink p-5 text-[#F3F7FB] shadow-[0_24px_48px_-28px_rgba(11,26,43,0.65)] sm:p-7">
+    <section className="relative mb-4 flex animate-fade-up flex-col gap-5 overflow-hidden rounded-[22px] bg-ex-ink p-5 text-[#F3F7FB] dark:border dark:border-ex-border shadow-[0_24px_48px_-28px_rgba(11,26,43,0.65)] sm:p-7">
       <div
         aria-hidden
         className="pointer-events-none absolute -right-40 -top-56 size-[420px] rounded-full"
@@ -367,7 +369,7 @@ export async function HeroDeResumen({
   const [t, locale] = await Promise.all([getTranslations("Stats"), getLocale()]);
 
   return (
-    <section className="relative mb-4 flex animate-fade-up flex-col gap-5 overflow-hidden rounded-[22px] bg-ex-ink p-5 text-[#F3F7FB] shadow-[0_24px_48px_-28px_rgba(11,26,43,0.65)] sm:p-7">
+    <section className="relative mb-4 flex animate-fade-up flex-col gap-5 overflow-hidden rounded-[22px] bg-ex-ink p-5 text-[#F3F7FB] dark:border dark:border-ex-border shadow-[0_24px_48px_-28px_rgba(11,26,43,0.65)] sm:p-7">
       <div
         aria-hidden
         className="pointer-events-none absolute -right-40 -top-56 size-[420px] rounded-full"
@@ -524,7 +526,7 @@ export async function ContenidoMasUtilizado({
  * Cinco colores que se distinguen también por luminosidad, no solo por tono.
  * El azul noche sale de una variable para aclararse en modo oscuro.
  */
-const COLORES_IDIOMA = ["#0E7490", "#3CCFE4", "rgb(var(--ex-chart-reviews))", "#F2A93B", "#9AA8BA"];
+const COLORES_IDIOMA = [1, 2, 3, 4, 5].map((n) => `rgb(var(--ex-lang-${n}))`);
 
 export async function IdiomasMasUtilizados({
   idiomas,
@@ -644,7 +646,7 @@ export async function FranjaHoraria({
                   title={`${hora(tramo.desde)}–${hora(tramo.desde + 2)}: ${formatNumber(tramo.total, locale)}`}
                   className={cn(
                     "flex-1 origin-bottom animate-bar-grow rounded-t-[5px] rounded-b-[1px]",
-                    tramo === pico ? "bg-[#0EA5C4]" : "bg-[#BDECF4] dark:bg-[#17414D]"
+                    tramo === pico ? "bg-[#0EA5C4] dark:bg-[#03CBFD]" : "bg-[#BDECF4] dark:bg-[#0377CE]"
                   )}
                   style={{
                     height: `${Math.max(maximo ? (tramo.total / maximo) * 100 : 0, 2)}%`,

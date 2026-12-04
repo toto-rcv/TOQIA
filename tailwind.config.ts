@@ -69,6 +69,11 @@ const config: Config = {
           "ink-soft": ex("ink-soft"),
           cyan: ex("cyan"), // acento sobre el azul noche
 
+          // Botón principal y pestaña activa: azul noche en claro, cian en oscuro.
+          action: ex("action"),
+          "action-hover": ex("action-hover"),
+          "on-action": ex("on-action"),
+
           success: ex("success"),
           warning: ex("warning"),
           danger: ex("danger"),

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
-import { bracelets, db, locations, waiters } from "@/db";
+import { accounts, bracelets, db, locations, waiters } from "@/db";
 import {
   buildPaged,
   offsetOf,
@@ -12,6 +12,7 @@ export type WaiterListItem = {
   id: number;
   locationId: number;
   locationName: string;
+  accountName: string;
   name: string;
   active: boolean;
   braceletCount: number;
@@ -25,10 +26,11 @@ export type WaiterListItem = {
  * por separado, sin la subconsulta de pulseras por camarero.
  */
 export async function listWaiters(
-  options: { accountId?: number; locationId?: number },
+  options: { accountId?: number; locationId?: number; active?: boolean },
   pagination: PageParams
 ): Promise<Paged<WaiterListItem>> {
   const condiciones: SQL[] = [];
+  if (options.active !== undefined) condiciones.push(eq(waiters.active, options.active));
   if (options.accountId) condiciones.push(eq(locations.accountId, options.accountId));
   if (options.locationId) condiciones.push(eq(waiters.locationId, options.locationId));
   const where = condiciones.length > 0 ? and(...condiciones) : undefined;
@@ -39,6 +41,7 @@ export async function listWaiters(
         id: waiters.id,
         locationId: waiters.locationId,
         locationName: locations.name,
+        accountName: accounts.name,
         name: waiters.name,
         active: waiters.active,
         createdAt: waiters.createdAt,
@@ -49,6 +52,7 @@ export async function listWaiters(
       })
       .from(waiters)
       .innerJoin(locations, eq(waiters.locationId, locations.id))
+      .innerJoin(accounts, eq(locations.accountId, accounts.id))
       .where(where)
       // El id desempata: dos camareros homónimos en el mismo local no pueden
       // quedar en un orden distinto entre una página y la siguiente.

@@ -1,4 +1,6 @@
 import type { ScanFilters } from "@/db/queries/scans";
+import { esAccion } from "@/lib/acciones";
+import { esIdioma } from "@/i18n/locales";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 
 export type RawScanParams = {
@@ -7,6 +9,8 @@ export type RawScanParams = {
   pulsera?: string;
   camarero?: string;
   convertidos?: string;
+  accion?: string;
+  idioma?: string;
   desde?: string;
   hasta?: string;
   page?: string;
@@ -39,6 +43,10 @@ export function parseScanFilters(params: RawScanParams): ScanFilters {
   if (waiterId) filters.waiterId = waiterId;
 
   if (params.convertidos === "1") filters.onlyConverted = true;
+
+  // Solo valores conocidos: el filtro viaja en la URL y cualquiera la edita.
+  if (esAccion(params.accion)) filters.action = params.accion;
+  if (esIdioma(params.idioma)) filters.locale = params.idioma;
 
   const from = parseDay(params.desde, "start");
   if (from) filters.from = from;
@@ -88,6 +96,8 @@ export function scansToCsv(
     waiterName: string | null;
     userAgent: string | null;
     ipHash: string | null;
+    locale?: string | null;
+    acciones?: string[];
   }[],
   options: { includeAccount: boolean; timeZone?: string }
 ): string {
@@ -102,6 +112,8 @@ export function scansToCsv(
     "camarero",
     "dejo_resena",
     "fecha_resena_utc",
+    "idioma",
+    "acciones",
     "user_agent",
     "ip_hash",
   ];
@@ -121,6 +133,8 @@ export function scansToCsv(
         fila.waiterName ?? "",
         fila.reviewClickedAt ? "si" : "no",
         fila.reviewClickedAt ? fila.reviewClickedAt.toISOString() : "",
+        fila.locale ?? "",
+        (fila.acciones ?? []).join(" "),
         fila.userAgent ?? "",
         fila.ipHash ?? "",
       ]

@@ -1,25 +1,19 @@
-import { Users } from "lucide-react";
+import { Nfc, Users } from "lucide-react";
 
 import { PageHeader } from "@/components/admin/page-header";
+import { StatsFilters } from "@/components/stats/stats-filters";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  EmptyState,
-  RowCard,
-  RowField,
-  RowFields,
-  Table,
-  Td,
-  Th,
-  Thead,
-  Tr,
-} from "@/components/ui/table";
+import { EmptyState } from "@/components/ui/table";
 import { listLocationOptions } from "@/db/queries/locations";
+import { getWaiterPeriodStats } from "@/db/queries/stats";
 import { listWaiters } from "@/db/queries/waiters";
 import { parsePageParams, type RawPageParams } from "@/lib/pagination";
 import { requireRestaurantUser } from "@/lib/session";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { parseStatsParams, type StatsSearchParams } from "@/lib/stats-params";
+import { todayLocalKey } from "@/lib/time";
+import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { getViewerTimeZone } from "@/lib/timezone-server";
 import { NewWaiterDialog, WaiterRowActions } from "./waiter-dialogs";
 
@@ -35,138 +29,140 @@ export const dynamic = "force-dynamic";
 
 import { getLocale, getTranslations } from "next-intl/server";
 
+/**
+ * Empleados: una tarjeta por persona con lo que rindió en el período —
+ * interacciones, cuántas fueron a Google y la conversión—, ordenadas de más a
+ * menos. Las acciones de siempre (editar, desactivar, borrar) siguen en el
+ * menú de cada tarjeta.
+ */
 export default async function PanelWaitersPage({
   searchParams,
 }: {
-  searchParams: Promise<RawPageParams>;
+  searchParams: Promise<RawPageParams & StatsSearchParams>;
 }) {
-  const [user, t, locale, timeZone] = await Promise.all([
+  const [user, t, ts, locale, timeZone] = await Promise.all([
     requireRestaurantUser(),
     getTranslations("Camareros"),
+    getTranslations("Stats"),
     getLocale(),
     getViewerTimeZone(),
   ]);
   const params = await searchParams;
   const pagina = parsePageParams(params);
+  const { period } = parseStatsParams(params);
 
-  const [camareros, locations] = await Promise.all([
+  const [camareros, locations, porEmpleado] = await Promise.all([
     listWaiters({ accountId: user.accountId }, pagina),
     listLocationOptions(user.accountId),
+    getWaiterPeriodStats({ accountId: user.accountId }, period),
   ]);
 
   const variosLocales = locations.length > 1;
 
+  const filas = camareros.data
+    .map((camarero) => ({
+      camarero,
+      datos: porEmpleado.get(camarero.id) ?? { scans: 0, reviewClicks: 0 },
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.camarero.active) - Number(a.camarero.active) ||
+        b.datos.scans - a.datos.scans
+    );
+
+  const pct = (parte: number, total: number) =>
+    total === 0
+      ? "—"
+      : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format((parte / total) * 100)} %`;
+
   return (
     <>
-      <PageHeader
-        title={t("titulo")}
-        subtitle={t("subtitulo")}
-      >
+      <PageHeader title={t("titulo")} subtitle={t("subtitulo")}>
         <NewWaiterDialog locations={locations} />
       </PageHeader>
 
       {camareros.total === 0 ? (
         <Card>
-          <EmptyState icon={<Users className="size-6" />}>
-            {t("sinCamareros")}
-          </EmptyState>
+          <EmptyState icon={<Users className="size-6" />}>{t("sinCamareros")}</EmptyState>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          {/* ── Escritorio ─────────────────────────────────────────────── */}
-          <div className="hidden sm:block">
-            <Table>
-              <Thead>
-                <tr>
-                  <Th>{t("colNombre")}</Th>
-                  {variosLocales ? <Th className="w-[200px]">{t("colLocal")}</Th> : null}
-                  <Th className="w-[110px] text-right">{t("colPulseras")}</Th>
-                  <Th className="w-[120px]">{t("colAlta")}</Th>
-                  <Th className="w-[110px]">{t("colEstado")}</Th>
-                  <Th className="w-[120px] text-right">{t("colAcciones")}</Th>
-                </tr>
-              </Thead>
-              <tbody>
-                {camareros.data.map((camarero) => (
-                  <Tr
-                    key={camarero.id}
-                    className={camarero.active ? undefined : "opacity-60"}
-                  >
-                    <Td className="text-sm font-medium text-ex-text">
-                      {camarero.name}
-                    </Td>
-                    {variosLocales ? (
-                      <Td className="text-[13px]">{camarero.locationName}</Td>
-                    ) : null}
-                    <Td className="text-right text-sm font-medium tabular-nums text-ex-text">
-                      {formatNumber(camarero.braceletCount, locale)}
-                    </Td>
-                    <Td className="text-[12px] tabular-nums">
-                      {formatDate(camarero.createdAt, locale, timeZone)}
-                    </Td>
-                    <Td>
+        <>
+          <StatsFilters
+            locations={locations}
+            showLocation={false}
+            showGranularity={false}
+            maxDate={todayLocalKey()}
+          />
+
+          <ul className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+            {filas.map(({ camarero, datos }, i) => (
+              <li
+                key={camarero.id}
+                className={cn(
+                  "flex animate-fade-up flex-col gap-3.5 rounded-[20px] border border-ex-border bg-ex-surface p-[18px] shadow-card",
+                  !camarero.active && "opacity-60"
+                )}
+                style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="grid size-[46px] shrink-0 place-items-center rounded-full bg-ex-ink text-[17px] font-semibold text-ex-cyan">
+                    {camarero.name.charAt(0).toLocaleUpperCase(locale)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[16px] font-semibold text-ex-text">{camarero.name}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ex-text-muted">
                       <Badge tone={camarero.active ? "active" : "inactive"}>
                         {camarero.active ? t("activo") : t("inactivo")}
                       </Badge>
-                    </Td>
-                    <Td>
-                      <WaiterRowActions waiter={camarero} />
-                    </Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
-
-          {/* ── Celular ────────────────────────────────────────────────── */}
-          <ul className="sm:hidden">
-            {camareros.data.map((camarero) => (
-              <RowCard
-                key={camarero.id}
-                className={camarero.active ? undefined : "opacity-60"}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-[15px] font-semibold text-ex-text">
-                      {camarero.name}
+                      {variosLocales ? <span className="truncate">{camarero.locationName}</span> : null}
                     </p>
-                    {variosLocales ? (
-                      <p className="mt-0.5 truncate text-[12.5px] text-ex-text-muted">
-                        {camarero.locationName}
-                      </p>
-                    ) : null}
                   </div>
                   <WaiterRowActions waiter={camarero} />
                 </div>
 
-                <RowFields className="grid-cols-3">
-                  <RowField label={t("colPulseras")}>
-                    <span className="font-semibold tabular-nums text-ex-text">
-                      {formatNumber(camarero.braceletCount, locale)}
-                    </span>
-                  </RowField>
-                  <RowField label={t("colAlta")}>
-                    <span className="tabular-nums">
-                      {formatDate(camarero.createdAt, locale, timeZone)}
-                    </span>
-                  </RowField>
-                  <RowField label={t("colEstado")}>
-                    <Badge tone={camarero.active ? "active" : "inactive"}>
-                      {camarero.active ? t("activo") : t("inactivo")}
-                    </Badge>
-                  </RowField>
-                </RowFields>
-              </RowCard>
+                <dl className="grid grid-cols-3 rounded-2xl bg-ex-elevated px-1 py-3 text-center">
+                  <div className="flex flex-col-reverse gap-0.5">
+                    <dt className="text-[11.5px] text-ex-text-muted">{ts("colInteraccionesLargo")}</dt>
+                    <dd className="text-[20px] font-semibold tabular-nums tracking-tight text-ex-text">
+                      {formatNumber(datos.scans, locale)}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col-reverse gap-0.5 border-x border-ex-border">
+                    <dt className="text-[11.5px] text-ex-text-muted">{ts("kpiGoogleCorto")}</dt>
+                    <dd className="text-[20px] font-semibold tabular-nums tracking-tight text-ex-text">
+                      {formatNumber(datos.reviewClicks, locale)}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col-reverse gap-0.5">
+                    <dt className="text-[11.5px] text-ex-text-muted">{ts("conversion")}</dt>
+                    <dd className="text-[20px] font-semibold tabular-nums tracking-tight text-ex-blue">
+                      {pct(datos.reviewClicks, datos.scans)}
+                    </dd>
+                  </div>
+                </dl>
+
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ex-text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Nfc className="size-3.5" aria-hidden />
+                    {t("dispositivosAsignados", { n: camarero.braceletCount })}
+                  </span>
+                  <span className="ml-auto">
+                    {t("altaEl", { fecha: formatDate(camarero.createdAt, locale, timeZone) })}
+                  </span>
+                </p>
+              </li>
             ))}
           </ul>
 
-          <Pagination
-            paged={camareros}
-            basePath="/panel/camareros"
-            searchParams={params}
-            itemLabel={t("itemLabel")}
-          />
-        </Card>
+          <div className="mt-4">
+            <Pagination
+              paged={camareros}
+              basePath="/panel/camareros"
+              searchParams={params}
+              itemLabel={t("itemLabel")}
+            />
+          </div>
+        </>
       )}
     </>
   );

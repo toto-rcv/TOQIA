@@ -1,24 +1,35 @@
 /**
- * Semilla de desarrollo.
+ * Semilla de la base.
  *
  *   npm run db:seed
  *
- * Crea un sistema completo para poder probar los tres roles:
- *   - un admin y un distribuidor
- *   - dos cuentas de cliente (una con dos locales, otra con uno)
- *   - un usuario de restaurante por cuenta
- *   - camareros y pulseras por local, algunas asignadas
- *   - ~400 escaneos de los últimos 45 días, con clics a reseña
+ * Dos modos, según SEED_DEMO:
+ *
+ *  - Sin SEED_DEMO (producción, o cualquier base real): crea SOLO el usuario
+ *    admin. Exige SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD (12+ caracteres, sin
+ *    valores por defecto). No depende de NODE_ENV: así no importa si el
+ *    `.env` con el que se corre lo trae o no.
+ *
+ *  - SEED_DEMO="1" (solo desarrollo local): además crea un sistema completo
+ *    para probar los tres roles:
+ *      - un distribuidor
+ *      - dos cuentas de cliente (una con dos locales, otra con uno)
+ *      - un usuario de restaurante por cuenta
+ *      - camareros, pulseras y cartas por local
+ *      - ~400 escaneos de los últimos 45 días, con clics a reseña
+ *    Estos usuarios tienen contraseñas fijas conocidas: NUNCA contra una base
+ *    real. Si NODE_ENV=production, el modo demo se rechaza.
  *
  * Es idempotente: se puede correr varias veces sin duplicar nada, y solo
  * genera escaneos si la tabla está vacía.
+ *
+ * Nunca imprime contraseñas.
  */
 import "dotenv/config";
 
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 
-import { db, pool } from "../src/db";
 import {
   account as authAccount,
   accounts,
@@ -30,12 +41,72 @@ import {
   user,
   waiters,
 } from "../src/db/schema";
-import { auth } from "../src/lib/auth";
 import { hashIp } from "../src/lib/hash";
 
-const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@toqia.local";
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "admin1234";
-const ADMIN_NAME = process.env.SEED_ADMIN_NAME ?? "Administrador";
+// `../src/db` y `../src/lib/auth` se importan DENTRO de main(), después de
+// validar la configuración: si falta algo, el proceso termina sin haber
+// cargado siquiera el módulo de la base.
+type Db = (typeof import("../src/db"))["db"];
+
+/** Contraseña mínima del admin cuando no es una semilla de demo. */
+export const MIN_PASSWORD_ADMIN = 12;
+
+/** Contraseñas que nunca se aceptan para el admin fuera del modo demo. */
+const PASSWORDS_PROHIBIDAS = ["admin1234"];
+
+export type ConfigSeed = {
+  demo: boolean;
+  admin: { email: string; password: string; name: string };
+};
+
+/**
+ * Lee y valida la configuración de la semilla. Es pura (no toca la base ni
+ * process.env directamente) para poder probarla aparte.
+ */
+export function leerConfigSeed(
+  entorno: Record<string, string | undefined>
+): { ok: true; config: ConfigSeed } | { ok: false; errores: string[] } {
+  const errores: string[] = [];
+
+  const valorDemo = entorno.SEED_DEMO?.trim() ?? "";
+  if (valorDemo !== "" && valorDemo !== "0" && valorDemo !== "1") {
+    errores.push(`SEED_DEMO solo acepta "1" (demo), "0" o vacío; vino "${valorDemo}".`);
+  }
+  const demo = valorDemo === "1";
+
+  if (demo && entorno.NODE_ENV === "production") {
+    errores.push(
+      "SEED_DEMO=1 con NODE_ENV=production: los datos demo tienen contraseñas fijas y no se cargan en producción."
+    );
+  }
+
+  let email = entorno.SEED_ADMIN_EMAIL?.trim() ?? "";
+  let password = entorno.SEED_ADMIN_PASSWORD ?? "";
+  const name = entorno.SEED_ADMIN_NAME?.trim() || "Administrador";
+
+  if (demo) {
+    // Solo en desarrollo local se mantienen los valores de siempre.
+    email ||= "admin@toqia.local";
+    password ||= "admin1234";
+  } else {
+    if (!email) {
+      errores.push("Falta SEED_ADMIN_EMAIL.");
+    } else if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+      errores.push("SEED_ADMIN_EMAIL no parece un email válido.");
+    }
+
+    if (!password.trim()) {
+      errores.push("Falta SEED_ADMIN_PASSWORD.");
+    } else if (PASSWORDS_PROHIBIDAS.includes(password.trim().toLowerCase())) {
+      errores.push("SEED_ADMIN_PASSWORD es una contraseña por defecto conocida: elegí otra.");
+    } else if (password.length < MIN_PASSWORD_ADMIN) {
+      errores.push(`SEED_ADMIN_PASSWORD tiene que tener al menos ${MIN_PASSWORD_ADMIN} caracteres.`);
+    }
+  }
+
+  if (errores.length > 0) return { ok: false, errores };
+  return { ok: true, config: { demo, admin: { email, password, name } } };
+}
 
 const TOTAL_ESCANEOS = 400;
 const DIAS = 45;
@@ -209,7 +280,7 @@ function elegir<T>(items: readonly T[]): T {
  * Usa el hasher del propio Better Auth: si escribiéramos el hash a mano con
  * otro algoritmo, el login fallaría sin decir por qué.
  */
-async function crearUsuario(datos: {
+async function crearUsuario(db: Db, datos: {
   email: string;
   password: string;
   name: string;
@@ -233,6 +304,7 @@ async function crearUsuario(datos: {
     );
   }
 
+  const { auth } = await import("../src/lib/auth");
   const ctx = await auth.$context;
   const passwordHash = await ctx.password.hash(datos.password);
 
@@ -260,7 +332,7 @@ async function crearUsuario(datos: {
     updatedAt: ahora,
   });
 
-  console.log(`· Usuario creado: ${datos.email} / ${datos.password} (${datos.role})`);
+  console.log(`· Usuario creado: ${datos.email} (${datos.role})`);
   return userId;
 }
 
@@ -268,7 +340,7 @@ async function crearUsuario(datos: {
  * Carga la carta de ejemplo de un local, si todavía no tiene ninguna.
  * No pisa lo que ya exista: si el local ya tiene categorías, no toca nada.
  */
-async function cargarCarta(locationId: number, slug: string): Promise<void> {
+async function cargarCarta(db: Db, locationId: number, slug: string): Promise<void> {
   const definicion = CARTAS[slug];
   if (!definicion) return;
 
@@ -303,17 +375,33 @@ async function cargarCarta(locationId: number, slug: string): Promise<void> {
   }
 }
 
-async function main() {
-  console.log("Sembrando la base…\n");
+async function main(config: ConfigSeed) {
+  // Recién acá se carga el módulo de la base: la configuración ya es válida.
+  const { db, pool } = await import("../src/db");
 
-  await crearUsuario({
-    email: ADMIN_EMAIL,
-    password: ADMIN_PASSWORD,
-    name: ADMIN_NAME,
-    role: "admin",
-  });
+  try {
+    await sembrar(db, config);
+  } finally {
+    // Sin esto el proceso queda colgado con el pool abierto.
+    await pool.end();
+  }
+}
 
-  const distribuidorId = await crearUsuario({
+async function sembrar(db: Db, config: ConfigSeed) {
+  console.log(
+    config.demo
+      ? "Sembrando la base con datos de DEMO (SEED_DEMO=1)…\n"
+      : "Sembrando la base: solo el usuario admin…\n"
+  );
+
+  await crearUsuario(db, { ...config.admin, role: "admin" });
+
+  if (!config.demo) {
+    console.log(`\nListo. Admin: ${config.admin.email}`);
+    return;
+  }
+
+  const distribuidorId = await crearUsuario(db, {
     ...DISTRIBUIDOR,
     role: "distributor",
   });
@@ -347,7 +435,7 @@ async function main() {
       console.log(`· Cuenta creada: ${definicion.name}`);
     }
 
-    await crearUsuario({
+    await crearUsuario(db, {
       ...definicion.usuario,
       role: "restaurant",
       accountId,
@@ -438,21 +526,21 @@ async function main() {
         });
       }
 
-      await cargarCarta(locationId, local.slug);
+      await cargarCarta(db, locationId, local.slug);
 
       console.log(`  ${local.camareros.length} camareros y 5 pulseras verificados`);
     }
   }
 
-  await crearEscaneos();
+  await crearEscaneos(db);
 
+  // Solo emails: las contraseñas de demo están en este archivo (y la del
+  // admin, en SEED_ADMIN_PASSWORD o el valor por defecto de demo).
   console.log("\nListo. Entrá a http://localhost:3000/login");
-  console.log("\n  Admin         " + ADMIN_EMAIL + " / " + ADMIN_PASSWORD);
-  console.log("  Distribuidor  " + DISTRIBUIDOR.email + " / " + DISTRIBUIDOR.password);
+  console.log("\n  Admin         " + config.admin.email);
+  console.log("  Distribuidor  " + DISTRIBUIDOR.email);
   for (const cuenta of CUENTAS) {
-    console.log(
-      `  Restaurante   ${cuenta.usuario.email} / ${cuenta.usuario.password}  (${cuenta.name})`
-    );
+    console.log(`  Restaurante   ${cuenta.usuario.email}  (${cuenta.name})`);
   }
 }
 
@@ -461,7 +549,7 @@ async function main() {
  * concentrados en almuerzo y cena. Un dashboard con datos planos no sirve para
  * saber si los gráficos están bien.
  */
-async function crearEscaneos(): Promise<void> {
+async function crearEscaneos(db: Db): Promise<void> {
   const [{ total }] = await db
     .select({ total: sql<number>`COUNT(*)`.mapWith(Number) })
     .from(scans);
@@ -566,13 +654,24 @@ async function crearEscaneos(): Promise<void> {
   );
 }
 
-main()
-  .catch((error) => {
+// Solo se ejecuta al correr el script (`npm run db:seed`), no al importarlo
+// para probar leerConfigSeed.
+if (require.main === module) {
+  const resultado = leerConfigSeed(process.env);
+
+  if (!resultado.ok) {
+    console.error(
+      "\n  [seed] Configuración inválida; no se tocó la base:\n" +
+        resultado.errores.map((error) => `   - ${error}`).join("\n") +
+        "\n\n  Para producción: SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD (12+ caracteres).\n" +
+        "  Para datos de demo en desarrollo local: SEED_DEMO=\"1\".\n"
+    );
+    process.exit(1);
+  }
+
+  main(resultado.config).catch((error) => {
     console.error("\nLa semilla falló:");
     console.error(error);
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    // Sin esto el proceso queda colgado con el pool abierto.
-    await pool.end();
   });
+}

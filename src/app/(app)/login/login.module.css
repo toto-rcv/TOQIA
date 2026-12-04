@@ -1,0 +1,228 @@
+/* Animaciones propias del login. Viven en un módulo y no en globals.css porque
+   no las usa ninguna otra pantalla. Todas se apagan con "reducir movimiento"
+   (además de la regla global de globals.css, que ya acorta cualquier
+   animación). */
+
+/* ── Panel de marca ─────────────────────────────────────────────────────── */
+
+/* Manchas de luz con los colores de la marca, desplazándose muy despacio
+   detrás del contenido. Difuminadas, para que se lean como ambiente y no
+   como formas. */
+.aurora {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(72px);
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.auroraAzul {
+  composes: aurora;
+  width: 460px;
+  height: 460px;
+  left: -120px;
+  top: -80px;
+  background: #1677ff;
+  animation: deriva-a 18s ease-in-out infinite alternate;
+}
+
+.auroraTurquesa {
+  composes: aurora;
+  width: 380px;
+  height: 380px;
+  right: -100px;
+  top: 32%;
+  background: #00b8c8;
+  opacity: 0.45;
+  animation: deriva-b 22s ease-in-out infinite alternate;
+}
+
+.auroraVerde {
+  composes: aurora;
+  width: 340px;
+  height: 340px;
+  left: 18%;
+  bottom: -140px;
+  background: #00d084;
+  opacity: 0.3;
+  animation: deriva-a 26s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes deriva-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(90px, 60px, 0) scale(1.15);
+  }
+}
+
+@keyframes deriva-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.1);
+  }
+  to {
+    transform: translate3d(-80px, -70px, 0) scale(0.95);
+  }
+}
+
+/* Cuadrícula de puntos casi invisible: da textura sin competir con el texto. */
+.puntos {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(245, 247, 250, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+/* ── Ondas NFC ──────────────────────────────────────────────────────────── */
+/* Tres anillos que nacen del isotipo y se expanden, como la señal que sale
+   de la pulsera al acercar el celular. Desfasados para que siempre haya uno
+   en camino. */
+.ondas {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.onda {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 999px;
+  border: 1.5px solid rgba(0, 184, 200, 0.55);
+  opacity: 0;
+  animation: onda 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.onda:nth-child(2) {
+  animation-delay: 1.2s;
+}
+
+.onda:nth-child(3) {
+  animation-delay: 2.4s;
+}
+
+@keyframes onda {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+/* El isotipo late apenas cuando sale cada onda. */
+.latido {
+  animation: latido 3.6s ease-in-out infinite;
+}
+
+@keyframes latido {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  8% {
+    transform: scale(1.06);
+  }
+  18% {
+    transform: scale(1);
+  }
+}
+
+/* Texto con el degradado de marca, recorriéndolo lentamente. */
+.degradado {
+  background: linear-gradient(90deg, #1677ff, #00b8c8, #00d084, #00b8c8, #1677ff);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: recorrido 9s linear infinite;
+}
+
+@keyframes recorrido {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 250% 50%;
+  }
+}
+
+/* ── Formulario ─────────────────────────────────────────────────────────── */
+
+/* Sacudida corta al rechazar las credenciales: el "no" que se entiende antes
+   de leer el mensaje. */
+.sacudida {
+  animation: sacudida 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes sacudida {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-6px);
+  }
+  40%,
+  60% {
+    transform: translateX(6px);
+  }
+}
+
+/* Brillo que cruza el botón principal al pasar el mouse. */
+.brillo {
+  position: relative;
+  overflow: hidden;
+}
+
+.brillo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.22) 50%, transparent 80%);
+  transform: translateX(-120%);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.brillo:hover::after {
+  transform: translateX(120%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auroraAzul,
+  .auroraTurquesa,
+  .auroraVerde,
+  .latido,
+  .degradado,
+  .sacudida {
+    animation: none;
+  }
+
+  .onda {
+    animation: none;
+    opacity: 0;
+  }
+
+  .onda:first-child {
+    opacity: 0.5;
+    transform: scale(1.4);
+  }
+
+  .brillo::after {
+    display: none;
+  }
+}

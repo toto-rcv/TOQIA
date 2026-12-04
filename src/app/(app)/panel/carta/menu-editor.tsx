@@ -23,13 +23,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AlergenoIcono } from "@/components/landing/alergeno-icono";
 import { MenuIcon } from "@/components/landing/menu-icons";
 import { SelectorDeIcono } from "@/components/landing/icon-selector";
 import { FileField } from "@/components/ui/file-field";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import type { MenuCategoryRow } from "@/db/queries/menu";
+import { alergenosGuardados } from "@/lib/alergenos";
 import { palabrasProtegidas } from "@/lib/traduccion/marcas";
 import { cn } from "@/lib/utils";
+import { SelectorAlergenos } from "./selector-alergenos";
 import {
   createCategory,
   createItem,
@@ -224,6 +227,7 @@ function ItemRow({
   esUltimo: boolean;
 }) {
   const t = useTranslations("CartaAdmin");
+  const tAlergenos = useTranslations("Alergenos");
   const formato = useFormatter();
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
@@ -266,6 +270,20 @@ function ItemRow({
             </span>
           ) : null}
         </div>
+
+        {plato.allergens.length > 0 ? (
+          <ul aria-label={t("alergenosTitulo")} className="mt-1 flex flex-wrap gap-1">
+            {alergenosGuardados(plato.allergens).map((codigo) => (
+              <li key={codigo}>
+                <AlergenoIcono
+                  codigo={codigo}
+                  titulo={tAlergenos(codigo)}
+                  className="size-[18px]"
+                />
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         {plato.description ? (
           <p className="mt-0.5 truncate text-[12px] text-ex-text-muted">
@@ -788,6 +806,8 @@ function ItemFields({
           placeholder={t("descPlatoPlaceholder")}
         />
       </div>
+
+      <SelectorAlergenos inicial={plato?.allergens} />
 
       <FileField
         name="image"

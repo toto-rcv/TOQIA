@@ -291,11 +291,11 @@ export function DeleteAccountDialog({ cuenta }: { cuenta: CuentaRow }) {
         onClick={() => setOpen(true)}
         title={t("borrarEmpresa")}
         aria-label={t("borrarEmpresa")}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-control border
+        className="inline-flex size-10 items-center justify-center rounded-[10px] border
                    border-ex-border text-ex-text-muted transition-colors
                    hover:border-ex-danger/40 hover:text-ex-danger active:scale-[0.98]"
       >
-        <Trash2 className="size-3.5" />
+        <Trash2 className="size-4" />
       </button>
 
       <DialogContent>

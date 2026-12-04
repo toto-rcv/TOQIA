@@ -34,6 +34,19 @@ function positiveInt(name: string, fallback: number): number {
   return parsed;
 }
 
+function nonNegativeInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw || raw.trim() === "") return fallback;
+  const parsed = Number(raw.trim());
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    console.warn(
+      `[env] ${name}="${raw}" no es un entero >= 0 válido; se usa ${fallback}.`
+    );
+    return fallback;
+  }
+  return parsed;
+}
+
 export const env = {
   get databaseUrl() {
     return required("DATABASE_URL");
@@ -52,6 +65,13 @@ export const env = {
   },
   get redirectCacheTtlMs() {
     return positiveInt("REDIRECT_CACHE_TTL_SECONDS", 60) * 1000;
+  },
+  /**
+   * Cuántos reverse proxies de confianza hay delante de la app. Ver
+   * src/lib/request-ip.ts. 0 = ninguno: no se cree en X-Forwarded-For.
+   */
+  get trustedProxyHops() {
+    return nonNegativeInt("TRUSTED_PROXY_HOPS", 1);
   },
   get isProduction() {
     return process.env.NODE_ENV === "production";

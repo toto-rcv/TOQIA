@@ -36,7 +36,7 @@ export type Resolucion =
  */
 export async function resolverPulsera(
   code: string,
-  origen: "landing" | "carta"
+  origen: "landing" | "carta" | "club"
 ): Promise<Resolucion> {
   const cached = getCached(code);
   if (cached !== undefined) {

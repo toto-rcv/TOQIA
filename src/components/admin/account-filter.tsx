@@ -44,7 +44,7 @@ export function AccountFilter({
       onChange={handleChange}
       disabled={pending}
       aria-label={t("filtrarPorCuenta")}
-      className="h-8 w-auto min-w-[190px] text-xs"
+      className="h-11 w-auto min-w-[220px] rounded-xl text-[14px]"
     >
       <option value="">{t("todasLasCuentas")}</option>
       {accounts.map((cuenta) => (

@@ -31,10 +31,7 @@ import { COOKIE_IDIOMA, esIdioma, resolverIdioma } from "./locales";
 export default getRequestConfig(async ({ requestLocale }) => {
   const deLaUrl = await requestLocale;
   if (esIdioma(deLaUrl)) {
-    return {
-      locale: deLaUrl,
-      messages: (await import(`../../messages/${deLaUrl}.json`)).default,
-    };
+    return { locale: deLaUrl, messages: await mensajesDe(deLaUrl) };
   }
 
   const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
@@ -44,8 +41,33 @@ export default getRequestConfig(async ({ requestLocale }) => {
     requestHeaders.get("accept-language")
   );
 
-  return {
-    locale,
-    messages: (await import(`../../messages/${locale}.json`)).default,
-  };
+  return { locale, messages: await mensajesDe(locale) };
 });
+
+type Mensajes = Record<string, unknown>;
+
+/**
+ * Los textos del idioma pedido, con el castellano debajo como red.
+ *
+ * Una clave que todavía no se tradujo a un idioma (pasa con las secciones
+ * nuevas, como el panel del Club) se muestra en castellano en vez de
+ * romper la pantalla con el nombre de la clave.
+ */
+async function mensajesDe(locale: string): Promise<Mensajes> {
+  const propios = (await import(`../../messages/${locale}.json`)).default as Mensajes;
+  if (locale === "es") return propios;
+  const base = (await import("../../messages/es.json")).default as Mensajes;
+  return combinar(base, propios);
+}
+
+function combinar(base: Mensajes, encima: Mensajes): Mensajes {
+  const resultado: Mensajes = { ...base };
+  for (const [clave, valor] of Object.entries(encima)) {
+    const debajo = resultado[clave];
+    resultado[clave] =
+      valor && typeof valor === "object" && debajo && typeof debajo === "object"
+        ? combinar(debajo as Mensajes, valor as Mensajes)
+        : valor;
+  }
+  return resultado;
+}

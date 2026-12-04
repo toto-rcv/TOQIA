@@ -430,6 +430,9 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
       menuButtonLabel: vacioANull(menuButtonLabel),
       hoursNote: vacioANull(hoursNote),
       wifiNote: vacioANull(wifiNote),
+      // Los títulos y los días de cada bloque de horarios también se traducen
+      // (las horas no).
+      hoursBlocks: bloquesDeHorario,
     });
 
     // El caché de la landing guarda estos datos: hay que invalidar todas las

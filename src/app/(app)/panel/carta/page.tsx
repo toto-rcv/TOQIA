@@ -8,6 +8,7 @@ import { requireRestaurantUser } from "@/lib/session";
 import { LocationPicker } from "../configuracion/location-picker";
 import { MenuEditor, NewCategoryDialog } from "./menu-editor";
 import { MenuHeaderCard } from "./menu-header-card";
+import { PriceColorCard } from "./price-color-card";
 import { db, locations as locationsTable } from "@/db";
 import { eq } from "drizzle-orm";
 
@@ -58,6 +59,8 @@ export default async function CartaPanelPage({
     db
       .select({
         currency: locationsTable.currency,
+        priceColor: locationsTable.priceColor,
+        currencyColor: locationsTable.currencyColor,
         menuHeaderImageUrl: locationsTable.menuHeaderImageUrl,
       })
       .from(locationsTable)
@@ -126,6 +129,14 @@ export default async function CartaPanelPage({
         key={`cabecera-${elegido.id}`}
         locationId={elegido.id}
         actual={cabecera}
+      />
+
+      <PriceColorCard
+        key={`colores-${elegido.id}`}
+        locationId={elegido.id}
+        currency={currency}
+        priceColor={filas[0]?.priceColor ?? null}
+        currencyColor={filas[0]?.currencyColor ?? null}
       />
 
       <MenuEditor

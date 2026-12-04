@@ -5,7 +5,6 @@ import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { Button } from "@/components/ui/button";
 import { guardarTema, temaPreferido, type Tema } from "@/lib/tema";
 
 function aplicarTema(tema: Tema) {
@@ -31,9 +30,10 @@ export function TemaDelPanel() {
 }
 
 /**
- * Botón sol/luna, junto a "Cerrar sesión" y con su mismo estilo. Hay uno en
- * la lateral y otro en el cajón del celular; los dos leen el tema de la clase
- * de <html>, que TemaDelPanel ya dejó puesta.
+ * Botón sol/luna, solo ícono, arriba a la derecha (junto al selector de
+ * idioma, en PanelShell y en la barra superior del celular). Muestra el sol
+ * cuando está oscuro (para pasar a claro) y la luna cuando está claro. Lee el
+ * tema de la clase de <html>, que TemaDelPanel ya dejó puesta.
  */
 export function ThemeToggle() {
   const t = useTranslations("Nav");
@@ -57,18 +57,19 @@ export function ThemeToggle() {
   const Icono = oscuro ? Sun : Moon;
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
+    <button
+      type="button"
       onClick={alternar}
       disabled={tema === null}
       title={etiqueta}
       aria-label={etiqueta}
-      className="w-full justify-center lg:justify-start"
+      className="grid size-10 shrink-0 place-items-center rounded-pill border border-ex-border bg-ex-surface
+                 text-ex-text-secondary shadow-subtle transition-colors duration-150
+                 hover:border-ex-blue/45 hover:text-ex-text
+                 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ex-blue/25
+                 disabled:opacity-60"
     >
-      <Icono className="size-4 shrink-0" aria-hidden />
-      {/* En la lateral colapsada (tablet) queda solo el ícono. */}
-      <span className="hidden max-sm:inline lg:inline">{etiqueta}</span>
-    </Button>
+      <Icono className="size-[18px]" aria-hidden />
+    </button>
   );
 }

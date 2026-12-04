@@ -1,5 +1,7 @@
 import { IDIOMA_POR_DEFECTO, IDIOMAS, type Idioma } from "@/i18n/locales";
 
+import { protegerPalabras, restaurarPalabras, tieneMarcas, tramos } from "./marcas";
+
 /**
  * El traductor automático.
  *
@@ -99,8 +101,42 @@ export async function traducir(
   return resultados;
 }
 
-/** Google primero; si no contesta o contesta cualquier cosa, MyMemory. */
+/**
+ * Un texto, respetando las palabras marcadas con asterisco (`*boletus`).
+ *
+ * Primero se intenta con marcadores numerados en lugar de las palabras, que
+ * deja al traductor armar la frase entera. Si algún marcador no sobrevive, se
+ * traduce por tramos alrededor de las palabras protegidas: la gramática queda
+ * más tosca, pero la palabra nunca se pierde ni se traduce.
+ */
 async function traducirUno(texto: string, destino: Idioma): Promise<Traduccion> {
+  if (!tieneMarcas(texto)) return traducirTexto(texto, destino);
+
+  const { texto: conMarcadores, palabras } = protegerPalabras(texto);
+  const intento = await traducirTexto(conMarcadores, destino);
+  if (intento.texto) {
+    const restaurado = restaurarPalabras(intento.texto, palabras);
+    if (restaurado) return { texto: restaurado, origen: intento.origen };
+  }
+
+  const partes = await Promise.all(
+    tramos(texto).map(async (tramo) => {
+      if (tramo.protegido || !/\p{L}/u.test(tramo.texto)) return tramo.texto;
+      const traducido = await traducirTexto(tramo.texto.trim(), destino);
+      if (!traducido.texto) return null;
+      // El traductor recorta los espacios de los bordes: se devuelven.
+      const antes = tramo.texto.match(/^\s*/)?.[0] ?? "";
+      const despues = tramo.texto.match(/\s*$/)?.[0] ?? "";
+      return `${antes}${traducido.texto}${despues}`;
+    })
+  );
+
+  if (partes.some((parte) => parte === null)) return { texto: "", origen: null };
+  return { texto: partes.join(""), origen: IDIOMA_POR_DEFECTO };
+}
+
+/** Google primero; si no contesta o contesta cualquier cosa, MyMemory. */
+async function traducirTexto(texto: string, destino: Idioma): Promise<Traduccion> {
   const conGoogle = await traducirConGoogle(texto, destino);
   if (conGoogle) return conGoogle;
 
@@ -123,7 +159,10 @@ async function traducirConGoogle(
   destino: Idioma
 ): Promise<Traduccion | null> {
   const url =
-    `${GOOGLE}?client=gtx&dt=t&sl=auto&tl=${destino}&q=${encodeURIComponent(texto)}`;
+    // El origen es siempre castellano, no "auto": adivinarlo con un nombre de
+    // plato suelto falla ("boletus" pasa por latín) y entonces el castellano
+    // también se "traducía".
+    `${GOOGLE}?client=gtx&dt=t&sl=${IDIOMA_POR_DEFECTO}&tl=${destino}&q=${encodeURIComponent(texto)}`;
 
   try {
     const respuesta = await fetch(url, {

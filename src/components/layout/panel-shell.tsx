@@ -1,6 +1,6 @@
 import { SelectorIdioma } from "@/components/landing/selector-idioma";
 import { PanelNav, type NavItem } from "@/components/layout/panel-nav";
-import { TemaDelPanel } from "@/components/layout/theme-toggle";
+import { TemaDelPanel, ThemeToggle } from "@/components/layout/theme-toggle";
 import { TimezoneLocator } from "@/components/layout/timezone-locator";
 
 /**
@@ -55,11 +55,12 @@ export function PanelShell({
         selectorIdioma={<SelectorIdioma volverA={volverA} tono="carta" align="right" />}
       />
 
-      {/* Selector de idioma global, siempre arriba a la derecha.
+      {/* Selector de idioma y botón sol/luna, siempre arriba a la derecha.
           En celular ya está en la barra superior del PanelNav, así que acá
-          solo se muestra de tablet para arriba. */}
-      <div className="fixed right-4 top-4 z-40 hidden sm:block">
+          solo se muestran de tablet para arriba (el botón sol/luna también va ahí). */}
+      <div className="fixed right-4 top-4 z-40 hidden items-center gap-2 sm:flex">
         <SelectorIdioma volverA={volverA} tono="carta" />
+        <ThemeToggle />
       </div>
 
       {/* pl en escritorio deja lugar a la lateral fija; pb en celular, a la

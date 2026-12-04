@@ -109,7 +109,7 @@ export function Pagination({
                       "grid h-9 min-w-9 place-items-center rounded-control px-2 text-[13px]",
                       "font-medium transition-colors duration-150",
                       n === page
-                        ? "bg-ex-blue text-white"
+                        ? "bg-ex-action text-ex-on-action"
                         : "text-ex-text-secondary hover:bg-ex-elevated hover:text-ex-text"
                     )}
                   >

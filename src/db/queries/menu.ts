@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 
 import { db, menuCategories, menuItems } from "@/db";
 import type { Idioma } from "@/i18n/locales";
+import { alergenosGuardados } from "@/lib/alergenos";
 import { conTraduccion, traduccionesDe } from "@/lib/traduccion/contenido";
 
 export type MenuItemRow = {
@@ -11,6 +12,8 @@ export type MenuItemRow = {
   description: string | null;
   price: string | null;
   imageUrl: string | null;
+  /** Códigos de `lib/alergenos.ts`, sin repetir y en el orden de la lista fija. */
+  allergens: string[];
   position: number;
   available: boolean;
   active: boolean;
@@ -94,12 +97,21 @@ export async function getMenu(
   const porCategoria = new Map<number, MenuItemRow[]>();
   for (const plato of platos) {
     const lista = porCategoria.get(plato.categoryId) ?? [];
-    lista.push(conTraduccion("menu_item", plato, dePlatos));
+    // La columna JSON se normaliza acá: a quien consuma la carta le llegan
+    // solo códigos de la lista cerrada, nunca lo que haya en la base.
+    const conAlergenos = { ...plato, allergens: alergenosGuardados(plato.allergens) };
+    // Sin idioma es el panel: ahí el local ve lo que escribió, asteriscos
+    // incluidos. Con idioma es la carta pública: traducida y sin marcas.
+    lista.push(
+      options.idioma ? conTraduccion("menu_item", conAlergenos, dePlatos) : conAlergenos
+    );
     porCategoria.set(plato.categoryId, lista);
   }
 
   return categorias.map((categoria) => {
-    const traducida = conTraduccion("menu_category", categoria, deCategorias);
+    const traducida = options.idioma
+      ? conTraduccion("menu_category", categoria, deCategorias)
+      : categoria;
     return {
       id: traducida.id,
       name: traducida.name,

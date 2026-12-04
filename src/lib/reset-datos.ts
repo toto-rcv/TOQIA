@@ -21,6 +21,8 @@ export const FRASE_DE_CONFIRMACION = "BORRAR TODO";
 
 /** Tablas de datos, en orden hijo → padre. */
 const TABLAS_DE_DATOS = [
+  // `scan_events` no va en la lista: cuelga de `scans` en cascada y se va
+  // con ella.
   "scans",
   "menu_items",
   "menu_categories",

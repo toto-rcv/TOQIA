@@ -13,6 +13,8 @@ type ScanInput = {
   waiterId: number | null;
   userAgent: string | null;
   ipHash: string | null;
+  /** Idioma en el que se le muestra la página. Ver `scans.locale`. */
+  locale: string | null;
 };
 
 /**
@@ -56,7 +58,7 @@ export async function recordScan(input: ScanInput): Promise<string | null> {
 
     const token = randomUUID();
 
-    await db.insert(scans).values({
+    const fila = {
       token,
       braceletId: input.braceletId,
       locationId: input.locationId,
@@ -70,7 +72,20 @@ export async function recordScan(input: ScanInput): Promise<string | null> {
       // rechace la fila entera por un user agent largo.
       userAgent: input.userAgent ? input.userAgent.slice(0, 512) : null,
       ipHash: input.ipHash,
-    });
+      locale: input.locale ? input.locale.slice(0, 5) : null,
+    };
+
+    try {
+      await db.insert(scans).values(fila);
+    } catch (error) {
+      // Base todavía sin migrar (falta `scans.locale`): se registra igual sin
+      // el idioma. Perder el idioma de unos días es mucho mejor que dejar de
+      // contar las interacciones hasta que alguien corra la migración.
+      const mensaje = error instanceof Error ? error.message : String(error);
+      if (!mensaje.includes("locale")) throw error;
+      const { locale: _sinIdioma, ...sinIdioma } = fila;
+      await db.insert(scans).values(sinIdioma);
+    }
 
     return token;
   } catch (error) {

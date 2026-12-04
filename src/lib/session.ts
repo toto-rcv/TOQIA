@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import type { UserRole } from "@/db/schema";
+import { userRoles, type UserRole } from "@/db/schema";
 import { auth } from "./auth";
 
 /**
@@ -38,11 +38,29 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     id: raw.id,
     name: raw.name,
     email: raw.email,
-    // Si por algún motivo el campo viniera vacío, el rol menos privilegiado
-    // es el default seguro.
-    role: (raw.role as UserRole) ?? "restaurant",
-    accountId: raw.accountId ?? null,
+    // Si por algún motivo el campo viniera vacío (null, "" o un valor que no
+    // es un rol conocido), el rol menos privilegiado es el default seguro.
+    // Con `??` un "" pasaba tal cual y homeForRole lo mandaba a /login, que
+    // con sesión abierta volvía a redirigir: bucle.
+    role: esRol(raw.role) ? raw.role : "restaurant",
+    // Pero sin cuenta: un rol desconocido no hereda el accountId y cae en
+    // esRestauranteSinCuenta, sin acceso al panel de nadie.
+    accountId: esRol(raw.role) ? raw.accountId ?? null : null,
   };
+}
+
+function esRol(valor: unknown): valor is UserRole {
+  return (userRoles as readonly unknown[]).includes(valor);
+}
+
+/**
+ * Usuario de restaurante sin cuenta asignada: un error de alta. No puede
+ * entrar a /panel y requireRestaurantUser lo devuelve a /login; el login lo
+ * reconoce con esto para no mandarlo otra vez al panel (sería un bucle) y le
+ * ofrece cerrar la sesión.
+ */
+export function esRestauranteSinCuenta(user: SessionUser): boolean {
+  return user.role === "restaurant" && user.accountId === null;
 }
 
 /** Exige sesión, sin importar el rol. */

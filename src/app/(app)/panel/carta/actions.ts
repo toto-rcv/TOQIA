@@ -20,6 +20,8 @@ import {
   ErrorDeArchivo,
   resolverCampoDeArchivo,
 } from "@/lib/media";
+import { leerAlergenos } from "@/lib/alergenos";
+import { leerColorHex } from "@/lib/color";
 import { normalizeMenuIcon } from "@/lib/menu-icons";
 import { invalidateBracelet } from "@/lib/redirect-cache";
 import { mensajeDeError } from "@/lib/errores-db";
@@ -335,6 +337,10 @@ export async function createItem(formData: FormData): Promise<ActionResult> {
   if (name.length > 160) return fail(t("nombreLargo160"));
   if (errorPrecio) return fail(t(errorPrecio));
 
+  // Lista cerrada: un código desconocido o repetido se rechaza, no se corrige.
+  const alergenos = leerAlergenos(formData.getAll("allergens"));
+  if (!alergenos.ok) return fail(t("alergenoInvalido"));
+
   try {
     const local = await getLocationForAccount(locationId, user.accountId);
     if (!local) return fail(t("localNoExiste"));
@@ -361,6 +367,7 @@ export async function createItem(formData: FormData): Promise<ActionResult> {
       description: descripcion,
       price: precio,
       imageUrl,
+      allergens: alergenos.codigos.length > 0 ? alergenos.codigos : null,
       position: await nextItemPosition(categoryId),
       available: true,
       active: true,
@@ -397,6 +404,10 @@ export async function updateItem(formData: FormData): Promise<ActionResult> {
   if (name === "") return fail(t("platoSinNombre"));
   if (errorPrecio) return fail(t(errorPrecio));
 
+  // Lista cerrada: un código desconocido o repetido se rechaza, no se corrige.
+  const alergenos = leerAlergenos(formData.getAll("allergens"));
+  if (!alergenos.ok) return fail(t("alergenoInvalido"));
+
   try {
     const local = await getLocationForAccount(locationId, user.accountId);
     if (!local) return fail(t("localNoExiste"));
@@ -428,6 +439,7 @@ export async function updateItem(formData: FormData): Promise<ActionResult> {
         description: descripcion,
         price: precio,
         imageUrl,
+        allergens: alergenos.codigos.length > 0 ? alergenos.codigos : null,
       })
       .where(eq(menuItems.id, id));
 
@@ -597,5 +609,49 @@ export async function updateMenuHeader(formData: FormData): Promise<ActionResult
       cause,
     });
     return fail(await mensajeDeError("noSePudoGuardarImagen", cause));
+  }
+}
+
+/**
+ * Colores de los precios de la carta pública.
+ *
+ * Este texto termina en un `style` de la página del cliente, así que se valida
+ * acá, en el servidor, con la regla estricta de `lib/color.ts` (`#RRGGBB` y
+ * nada más): lo que mande el formulario no se interpreta, se acepta o se
+ * rechaza. Vacío = sin color elegido (el de siempre). Si el símbolo "sigue a
+ * los números" no se guarda color propio.
+ */
+export async function updatePriceColors(formData: FormData): Promise<ActionResult> {
+  const user = await requireRestaurantUser();
+  const t = await getTranslations("Errores");
+
+  const locationId = readInt(formData.get("locationId"));
+  if (!locationId) return fail(t("faltaIdLocal"));
+
+  const numeros = leerColorHex(readString(formData.get("priceColor")));
+  const simboloIgual = formData.get("currencyColorSame") === "1";
+  const simbolo = simboloIgual
+    ? ({ ok: true, color: null } as const)
+    : leerColorHex(readString(formData.get("currencyColor")));
+
+  if (!numeros.ok || !simbolo.ok) return fail(t("colorInvalido"));
+
+  try {
+    const local = await getLocationForAccount(locationId, user.accountId);
+    if (!local) return fail(t("localNoExiste"));
+
+    await db
+      .update(locations)
+      .set({ priceColor: numeros.color, currencyColor: simbolo.color })
+      .where(eq(locations.id, locationId));
+
+    revalidar();
+    return ok();
+  } catch (cause) {
+    console.error("[carta] no se pudieron guardar los colores de los precios", {
+      locationId,
+      cause,
+    });
+    return fail(await mensajeDeError("noSePudoGuardar", cause));
   }
 }

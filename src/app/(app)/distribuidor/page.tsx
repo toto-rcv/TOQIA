@@ -222,7 +222,7 @@ export default async function DistribuidorPage({
             stock.enStock > 0 ? (
               <Link
                 href="/distribuidor/pulseras?estado=stock"
-                className="inline-flex min-h-10 shrink-0 items-center rounded-[10px] bg-ex-ink px-3.5 text-[13.5px] font-semibold text-white transition-opacity hover:opacity-90"
+                className="inline-flex min-h-10 shrink-0 items-center rounded-[10px] bg-ex-action px-3.5 text-[13.5px] font-semibold text-ex-on-action transition-opacity hover:opacity-90"
               >
                 {t("colocarPulseras")}
               </Link>
@@ -234,12 +234,12 @@ export default async function DistribuidorPage({
             aria-label={t("barraPulseras", { colocadas: stock.colocadas, sinColocar: stock.enStock })}
             className="flex h-3.5 overflow-hidden rounded-pill bg-ex-border-subtle"
           >
-            <span className="h-full origin-left animate-bar-grow-x bg-[#0A91AD]" style={{ width: `${colocadasPct}%` }} />
+            <span className="h-full origin-left animate-bar-grow-x bg-ex-blue-bright" style={{ width: `${colocadasPct}%` }} />
             <span className="h-full bg-[#F2C46D]" style={{ width: `${stock.total ? 100 - colocadasPct : 0}%` }} />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {[
-              { label: t("colocadas"), valor: stock.colocadas, color: "bg-[#0A91AD]" },
+              { label: t("colocadas"), valor: stock.colocadas, color: "bg-ex-blue-bright" },
               { label: t("sinColocar"), valor: stock.enStock, color: "bg-[#F2C46D]" },
             ].map((item) => (
               <div key={item.label} className="flex flex-col gap-0.5 rounded-2xl bg-ex-elevated p-3">

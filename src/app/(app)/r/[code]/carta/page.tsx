@@ -7,6 +7,7 @@ import { MenuView } from "@/components/landing/menu-view";
 import { getLocationById } from "@/db/queries/locations";
 import { getMenu } from "@/db/queries/menu";
 import { idiomaActual } from "@/i18n/actual";
+import { colorSeguro } from "@/lib/color";
 import {
   destinoDeCodigoNoResuelto,
   normalizeCode,
@@ -53,10 +54,12 @@ export async function generateMetadata({
 
 export default async function CartaPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ code: string }>;
+  searchParams: Promise<{ plato?: string | string[] }>;
 }) {
-  const { code: rawCode } = await params;
+  const [{ code: rawCode }, { plato: platoPedido }] = await Promise.all([params, searchParams]);
   const code = normalizeCode(rawCode);
 
   if (!code) redirect("/pulsera/no-reconocida");
@@ -89,16 +92,29 @@ export default async function CartaPage({
 
   const rutaPropia = `/r/${encodeURIComponent(code)}/carta`;
 
+  // `?plato=12` abre de entrada el detalle de ese plato (un enlace directo).
+  // Solo vale un entero; si el plato no está en la carta, la página lo ignora.
+  const platoTexto = Array.isArray(platoPedido) ? platoPedido[0] : platoPedido;
+  const platoInicial = platoTexto && /^\d{1,9}$/.test(platoTexto) ? Number(platoTexto) : null;
+
   return (
     <MenuView
       landing={landing}
       categories={categorias}
       currency={local?.currency ?? "€"}
+      /* Los colores se vuelven a validar al leerlos: a un `style` solo llega
+         un `#RRGGBB`, aunque alguien haya tocado la base a mano. */
+      platoInicial={platoInicial}
+      colores={{
+        precio: colorSeguro(local?.priceColor),
+        simbolo: colorSeguro(local?.currencyColor),
+      }}
       backHref={`/r/${encodeURIComponent(code)}`}
       /* La carta no registra escaneos, así que volver acá después de cambiar
          de idioma no ensucia ninguna métrica: no necesita el parámetro que sí
          lleva la landing. */
       volverA={rutaPropia}
+      rastrear
     />
   );
 }

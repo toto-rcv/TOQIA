@@ -44,7 +44,19 @@ export type BraceletFilters = {
    * false → solo las que ya están puestas
    */
   sinLocal?: boolean;
+  /**
+   * En qué punto del recorrido está:
+   *   stock        → en Toqia, sin entregar a nadie
+   *   distribuidor → entregada a un distribuidor, todavía sin local
+   *   local        → puesta en un local
+   */
+  etapa?: EtapaDePulsera;
+  /** Busca en el código y la etiqueta. */
+  q?: string;
 };
+
+export const etapasDePulsera = ["stock", "distribuidor", "local"] as const;
+export type EtapaDePulsera = (typeof etapasDePulsera)[number];
 
 function condicionesDe(options: BraceletFilters): SQL[] {
   const condiciones: SQL[] = [];
@@ -56,6 +68,19 @@ function condicionesDe(options: BraceletFilters): SQL[] {
   }
   if (options.sinLocal === true) condiciones.push(isNull(bracelets.locationId));
   if (options.sinLocal === false) condiciones.push(isNotNull(bracelets.locationId));
+  if (options.etapa === "stock") {
+    condiciones.push(isNull(bracelets.locationId), isNull(bracelets.distributorId));
+  }
+  if (options.etapa === "distribuidor") {
+    condiciones.push(isNull(bracelets.locationId), isNotNull(bracelets.distributorId));
+  }
+  if (options.etapa === "local") condiciones.push(isNotNull(bracelets.locationId));
+  if (options.q) {
+    const patron = `%${options.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    condiciones.push(
+      sql`(${bracelets.code} LIKE ${patron} OR ${bracelets.label} LIKE ${patron})`
+    );
+  }
   return condiciones;
 }
 
@@ -281,4 +306,30 @@ export async function getBraceletForDistributor(id: number, distributorId: strin
     .where(and(eq(bracelets.id, id), eq(bracelets.distributorId, distributorId)))
     .limit(1);
   return filas[0] ?? null;
+}
+
+export type ConteoDeEtapas = Record<EtapaDePulsera, number> & { total: number };
+
+/**
+ * Cuántas pulseras hay en cada punto del recorrido Toqia → distribuidor →
+ * local. Una sola pasada con conteos condicionales.
+ */
+export async function contarEtapas(): Promise<ConteoDeEtapas> {
+  const filas = await db
+    .select({
+      total: sql<number>`COUNT(*)`.mapWith(Number),
+      stock: sql<number>`SUM(${bracelets.locationId} IS NULL AND ${bracelets.distributorId} IS NULL)`.mapWith(Number),
+      distribuidor: sql<number>`SUM(${bracelets.locationId} IS NULL AND ${bracelets.distributorId} IS NOT NULL)`.mapWith(Number),
+      local: sql<number>`SUM(${bracelets.locationId} IS NOT NULL)`.mapWith(Number),
+    })
+    .from(bracelets);
+
+  const fila = filas[0];
+  // SUM sobre cero filas devuelve NULL, no 0.
+  return {
+    total: fila?.total ?? 0,
+    stock: Number(fila?.stock ?? 0) || 0,
+    distribuidor: Number(fila?.distribuidor ?? 0) || 0,
+    local: Number(fila?.local ?? 0) || 0,
+  };
 }

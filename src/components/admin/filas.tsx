@@ -211,7 +211,7 @@ export function ChipsDeFiltro({
           className={cn(
             "inline-flex min-h-10 items-center gap-1.5 rounded-pill border px-3.5 text-[13px] font-semibold transition-colors",
             item.activo
-              ? "border-ex-ink bg-ex-ink text-white"
+              ? "border-ex-action bg-ex-action text-ex-on-action"
               : item.aviso
                 ? "border-[#F0D49B] dark:border-[#5C4720] bg-[#FFF8EB] dark:bg-[#2A2113] text-[#5C3D00] dark:text-[#F2D8A0] hover:border-[#E3BE6E] dark:hover:border-[#7A5E2A]"
                 : "border-ex-border bg-ex-surface text-ex-text hover:border-ex-blue/40"

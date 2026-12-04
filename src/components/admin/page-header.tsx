@@ -19,11 +19,11 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold tracking-tight text-ex-text sm:text-2xl">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-ex-text sm:text-[26px]">
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-1 text-[13px] leading-relaxed text-ex-text-muted">
+          <p className="mt-1 text-[14px] leading-relaxed text-ex-text-muted">
             {subtitle}
           </p>
         ) : null}

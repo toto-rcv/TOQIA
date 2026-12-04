@@ -1,32 +1,34 @@
+import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { etiquetaDePeriodo } from "@/i18n/periodo";
 import { PageHeader } from "@/components/admin/page-header";
 import { EvolutionChart } from "@/components/stats/evolution-chart";
-import { MetricTile } from "@/components/stats/metric-tile";
-import { RankingList } from "@/components/stats/ranking-list";
-import { StatsFilters } from "@/components/stats/stats-filters";
 import {
-  Card,
-  CardBody,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ContenidoMasUtilizado,
+  FranjaHoraria,
+  IdiomasMasUtilizados,
+  RankingConConversion,
+  ResumenDeNegocio,
+  Tarjeta,
+} from "@/components/stats/resumen";
+import { StatsFilters } from "@/components/stats/stats-filters";
 import { listLocationOptions } from "@/db/queries/locations";
 import {
+  getActionSummary,
   getBraceletRanking,
+  getHourlyBreakdown,
+  getLanguageBreakdown,
   getLocationBreakdown,
   getSeries,
   getStatsSummary,
-  getTotalScans,
   getWaiterRanking,
   type StatsScope,
 } from "@/db/queries/stats";
 import { requireRestaurantUser } from "@/lib/session";
 import { parseStatsParams, type StatsSearchParams } from "@/lib/stats-params";
 import { todayLocalKey } from "@/lib/time";
-import { formatNumber } from "@/lib/utils";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 
 /**
  * El título de la pestaña también viaja por las traducciones: el panel está en
@@ -38,15 +40,25 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
+/**
+ * El Resumen del panel del negocio.
+ *
+ * Pensado para que el dueño entienda en diez segundos qué uso hacen sus
+ * clientes de Toqia: arriba una frase con lo importante del período y los
+ * cuatro números que la respaldan; abajo, el detalle — evolución, qué tocan
+ * después de abrir la página, en qué idioma, a qué hora, y cómo rinde cada
+ * empleado y cada dispositivo.
+ */
 export default async function PanelStatsPage({
   searchParams,
 }: {
   searchParams: Promise<StatsSearchParams>;
 }) {
-  const [user, t, locale] = await Promise.all([
+  const [user, t, locale, timeZone] = await Promise.all([
     requireRestaurantUser(),
     getTranslations("Stats"),
     getLocale(),
+    getViewerTimeZone(),
   ]);
   const params = parseStatsParams(await searchParams);
 
@@ -61,119 +73,111 @@ export default async function PanelStatsPage({
   // accountId sale SIEMPRE de la sesión, nunca de la query string.
   const scope: StatsScope = { accountId: user.accountId, locationId };
 
-  const [total, summary, series, braceletRanking, waiterRanking, breakdown] =
-    await Promise.all([
-      getTotalScans(scope),
-      getStatsSummary(scope, params.period),
-      getSeries(scope, params.period, params.granularity),
-      getBraceletRanking(scope, params.period, 8),
-      getWaiterRanking(scope, params.period, 10),
-      locations.length > 1
-        ? getLocationBreakdown([user.accountId], params.period)
-        : Promise.resolve([]),
-    ]);
+  const [
+    summary,
+    series,
+    acciones,
+    idiomas,
+    franja,
+    braceletRanking,
+    waiterRanking,
+    breakdown,
+  ] = await Promise.all([
+    getStatsSummary(scope, params.period),
+    getSeries(scope, params.period, params.granularity),
+    getActionSummary(scope, params.period),
+    getLanguageBreakdown(scope, params.period),
+    getHourlyBreakdown(scope, params.period, timeZone),
+    getBraceletRanking(scope, params.period, 6),
+    getWaiterRanking(scope, params.period, 10),
+    locations.length > 1
+      ? getLocationBreakdown([user.accountId], params.period)
+      : Promise.resolve([]),
+  ]);
 
   const periodLabel = etiquetaDePeriodo(t, params.period, locale);
+  const variosLocales = locations.length > 1;
 
   return (
     <>
-      <PageHeader
-        title={t("resumen")}
-        subtitle={`${periodLabel} · ${t("fechasHoraLocal")}`}
-      />
+      <PageHeader title={t("resumen")} subtitle={`${periodLabel} · ${t("fechasHoraLocal")}`} />
 
       <StatsFilters locations={locations} maxDate={todayLocalKey()} />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-5 sm:gap-4 lg:grid-cols-4">
-        <MetricTile
-          value={summary.scans}
-          label={t("escaneosPeriodo")}
-          variation={summary.variation.scans}
-          highlight
-        />
-        <MetricTile
-          value={summary.reviewClicks}
-          label={t("fueronAResena")}
-          variation={summary.variation.reviewClicks}
-        />
-        <MetricTile
-          value={summary.conversionRate.toFixed(0)}
-          suffix="%"
-          label={t("tasaConversion")}
-          hint={t("periodoAnterior", { val: summary.previous.conversionRate.toFixed(0) })}
-        />
-        <MetricTile value={total} label={t("escaneosHistoricos")} />
-      </div>
+      <ResumenDeNegocio
+        summary={summary}
+        acciones={acciones}
+        idiomas={idiomas}
+        franja={franja}
+        periodLabel={periodLabel}
+      />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <Card>
-          <CardHeader>
-            <div>
-              <CardTitle>{t("evolucion")}</CardTitle>
-              <CardDescription className="mt-0.5">
-                {t("subtituloEvolucion")}
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardBody className="pt-5">
-            <EvolutionChart data={series} />
-          </CardBody>
-        </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Tarjeta titulo={t("evolucion")} subtitulo={t("subtituloEvolucion")}>
+          <EvolutionChart data={series} />
+        </Tarjeta>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("rankingCamareros")}</CardTitle>
-          </CardHeader>
-          <RankingList
-            medals
-            items={waiterRanking.map((fila) => ({
-              id: fila.waiterId,
-              title: fila.name,
-              subtitle: locations.length > 1 ? fila.locationName : null,
-              value: fila.scans,
-              detail: t("resenasConConversion", {
-                resenas: fila.reviewClicks,
-                conversion: fila.conversionRate.toFixed(0),
-              }),
-            }))}
-            emptyMessage={t("sinCamareros")}
-          />
-        </Card>
-      </div>
+        <ContenidoMasUtilizado
+          acciones={acciones}
+          interacciones={summary.scans}
+          google={summary.reviewClicks}
+        />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("pulserasMasEscaneadas")}</CardTitle>
-          </CardHeader>
-          <RankingList
-            items={braceletRanking.map((fila) => ({
-              id: fila.braceletId,
-              title: fila.code,
-              subtitle: fila.label ?? fila.waiterName,
-              value: fila.scans,
-              detail: t("resenas", { n: fila.reviewClicks }),
-            }))}
-          />
-        </Card>
+        <IdiomasMasUtilizados idiomas={idiomas} />
+
+        <FranjaHoraria franja={franja} />
+
+        <RankingConConversion
+          titulo={t("rankingCamareros")}
+          columna={t("colEmpleado")}
+          medallas
+          vacio={t("sinCamareros")}
+          filas={waiterRanking.map((fila) => ({
+            id: fila.waiterId,
+            titulo: fila.name,
+            subtitulo: variosLocales ? fila.locationName : null,
+            tipo: "persona" as const,
+            interacciones: fila.scans,
+            google: fila.reviewClicks,
+          }))}
+        />
+
+        <RankingConConversion
+          titulo={t("dispositivosMasUsados")}
+          columna={t("colDispositivo")}
+          vacio={t("sinEscaneosPeriodo")}
+          accion={
+            <Link
+              href="/panel/pulseras"
+              className="flex min-h-10 shrink-0 items-center text-[13.5px] font-semibold text-ex-blue hover:text-ex-blue-deep"
+            >
+              {t("verTodos")}
+            </Link>
+          }
+          filas={braceletRanking.map((fila) => ({
+            id: fila.braceletId,
+            titulo: fila.code,
+            subtitulo: fila.label ?? fila.waiterName,
+            tipo: fila.deviceType === "placa" ? ("placa" as const) : ("pulsera" as const),
+            interacciones: fila.scans,
+            google: fila.reviewClicks,
+          }))}
+        />
 
         {breakdown.length > 1 ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("comparacionLocales")}</CardTitle>
-            </CardHeader>
-            <RankingList
-              items={breakdown.map((fila) => ({
-                id: fila.locationId,
-                title: fila.name,
-                value: fila.scans,
-                detail: t("resenasConConversion", {
-                  resenas: formatNumber(fila.reviewClicks, locale),
-                  conversion: fila.conversionRate.toFixed(0),
-                }),
-              }))}
-            />
-          </Card>
+          <RankingConConversion
+            titulo={t("comparacionLocales")}
+            className="lg:col-span-2"
+            columna={t("colLocal")}
+            vacio={t("sinEscaneosPeriodo")}
+            filas={breakdown.map((fila) => ({
+              id: fila.locationId,
+              titulo: fila.name,
+              tipo: "placa" as const,
+              interacciones: fila.scans,
+              google: fila.reviewClicks,
+            }))}
+          />
         ) : null}
       </div>
     </>

@@ -8,6 +8,7 @@ import {
   Building2,
   CreditCard,
   Ellipsis,
+  Gift,
   LayoutGrid,
   type LucideIcon,
   Nfc,
@@ -49,6 +50,7 @@ const ICONOS = {
   usuarios: UserRound,
   suscripciones: CreditCard,
   mantenimiento: Wrench,
+  club: Gift,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONOS;
@@ -106,6 +108,7 @@ export function PanelNav({
             {seccionActual}
           </span>
           {selectorIdioma}
+          <ThemeToggle />
         </div>
       </header>
 
@@ -150,10 +153,7 @@ export function PanelNav({
           <p className="mb-2 hidden truncate text-[11px] text-ex-text-muted lg:block">
             {email}
           </p>
-          <div className="space-y-1">
-            <ThemeToggle />
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </div>
       </aside>
 
@@ -247,10 +247,7 @@ export function PanelNav({
 
             <div className="border-t border-ex-border-subtle px-5 pt-3">
               <p className="mb-2 truncate text-[11px] text-ex-text-muted">{email}</p>
-              <div className="space-y-1">
-                <ThemeToggle />
-                <SignOutButton />
-              </div>
+              <SignOutButton />
             </div>
           </div>
         </div>

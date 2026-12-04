@@ -1,6 +1,15 @@
 import { and, desc, eq, gte, inArray, isNotNull, lt, sql, type SQL } from "drizzle-orm";
 
-import { bracelets, db, locations, scans, waiters } from "@/db";
+import {
+  bracelets,
+  db,
+  locations,
+  scanEventKinds,
+  scanEvents,
+  scans,
+  waiters,
+  type ScanEventKind,
+} from "@/db";
 import {
   addDays,
   localDateKey,
@@ -228,6 +237,7 @@ export type BraceletRankRow = {
   label: string | null;
   locationName: string;
   waiterName: string | null;
+  deviceType: string;
   scans: number;
   reviewClicks: number;
 };
@@ -244,6 +254,7 @@ export async function getBraceletRanking(
       label: bracelets.label,
       locationName: locations.name,
       waiterName: waiters.name,
+      deviceType: bracelets.deviceType,
       scans: sql<number>`COUNT(*)`.mapWith(Number),
       reviewClicks: sql<number>`COUNT(${scans.reviewClickedAt})`.mapWith(Number),
     })
@@ -257,7 +268,8 @@ export async function getBraceletRanking(
       bracelets.code,
       bracelets.label,
       locations.name,
-      waiters.name
+      waiters.name,
+      bracelets.deviceType
     )
     .orderBy(desc(sql`COUNT(*)`))
     .limit(limit);
@@ -360,4 +372,240 @@ export async function getLocationBreakdown(
     ...fila,
     conversionRate: fila.scans === 0 ? 0 : (fila.reviewClicks / fila.scans) * 100,
   }));
+}
+
+/* ── Qué hicieron después de abrir la página ─────────────────────────────── */
+
+export type ActionCounts = Partial<Record<ScanEventKind, number>>;
+
+export type ActionSummary = {
+  /** Interacciones que hicieron cada cosa al menos una vez, en el período. */
+  actual: ActionCounts;
+  previo: ActionCounts;
+  /**
+   * false si la base todavía no tiene `scan_events` (sin migrar). La pantalla
+   * lo usa para no mostrar ceros que parecen datos.
+   */
+  disponible: boolean;
+};
+
+async function contarAcciones(
+  scope: StatsScope,
+  from: Date,
+  to: Date
+): Promise<ActionCounts> {
+  const filas = await db
+    .select({
+      kind: scanEvents.kind,
+      // Personas, no toques: abrir la carta tres veces cuenta una.
+      total: sql<number>`COUNT(DISTINCT ${scanEvents.scanId})`.mapWith(Number),
+    })
+    .from(scanEvents)
+    .innerJoin(scans, eq(scanEvents.scanId, scans.id))
+    .where(and(scopeCondition(scope), periodCondition(from, to)))
+    .groupBy(scanEvents.kind);
+
+  const conteo: ActionCounts = {};
+  for (const fila of filas) {
+    if ((scanEventKinds as readonly string[]).includes(fila.kind)) {
+      conteo[fila.kind as ScanEventKind] = fila.total;
+    }
+  }
+  return conteo;
+}
+
+export async function getActionSummary(
+  scope: StatsScope,
+  period: Period
+): Promise<ActionSummary> {
+  try {
+    const [actual, previo] = await Promise.all([
+      contarAcciones(scope, period.from, period.to),
+      contarAcciones(scope, period.prevFrom, period.prevTo),
+    ]);
+    return { actual, previo, disponible: true };
+  } catch (error) {
+    console.error("[stats] no se pudieron contar las acciones", error);
+    return { actual: {}, previo: {}, disponible: false };
+  }
+}
+
+/* ── Idiomas ─────────────────────────────────────────────────────────────── */
+
+export type LanguageRow = { locale: string; total: number };
+
+/**
+ * En qué idioma vieron la página. Las interacciones sin idioma (anteriores a
+ * que se empezara a registrar) quedan afuera: no son "otro idioma".
+ */
+export async function getLanguageBreakdown(
+  scope: StatsScope,
+  period: Period
+): Promise<LanguageRow[]> {
+  try {
+    const filas = await db
+      .select({
+        locale: scans.locale,
+        total: sql<number>`COUNT(*)`.mapWith(Number),
+      })
+      .from(scans)
+      .where(
+        and(
+          scopeCondition(scope),
+          periodCondition(period.from, period.to),
+          isNotNull(scans.locale)
+        )
+      )
+      .groupBy(scans.locale)
+      .orderBy(desc(sql`COUNT(*)`));
+
+    return filas
+      .filter((fila): fila is { locale: string; total: number } => Boolean(fila.locale))
+      .map((fila) => ({ locale: fila.locale, total: fila.total }));
+  } catch (error) {
+    console.error("[stats] no se pudieron contar los idiomas", error);
+    return [];
+  }
+}
+
+/* ── Franja horaria ──────────────────────────────────────────────────────── */
+
+export type HourSlot = {
+  /** Hora local en que empieza el tramo: 0, 2, 4… 22. */
+  desde: number;
+  total: number;
+};
+
+/**
+ * Interacciones por tramo de dos horas, en la hora local de quien mira.
+ *
+ * MySQL agrupa por día y hora en UTC y la conversión se hace acá con `Intl`,
+ * que sabe del horario de verano. Con un desfase fijo en SQL, en España media
+ * temporada quedaría corrida una hora.
+ */
+export async function getHourlyBreakdown(
+  scope: StatsScope,
+  period: Period,
+  timeZone: string
+): Promise<HourSlot[]> {
+  const cubeta = sql<string>`DATE_FORMAT(${scans.scannedAt}, '%Y-%m-%d %H')`;
+
+  const filas = await db
+    .select({
+      cubeta,
+      total: sql<number>`COUNT(*)`.mapWith(Number),
+    })
+    .from(scans)
+    .where(and(scopeCondition(scope), periodCondition(period.from, period.to)))
+    .groupBy(cubeta);
+
+  const hora = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  });
+
+  const tramos: HourSlot[] = Array.from({ length: 12 }, (_, i) => ({
+    desde: i * 2,
+    total: 0,
+  }));
+
+  for (const fila of filas) {
+    const match = String(fila.cubeta).match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2})$/);
+    if (!match) continue;
+    const [, anio, mes, dia, h] = match;
+    const instante = new Date(
+      Date.UTC(Number(anio), Number(mes) - 1, Number(dia), Number(h), 30)
+    );
+    const local = Number.parseInt(hora.format(instante), 10) % 24;
+    tramos[Math.floor(local / 2)].total += fila.total;
+  }
+
+  return tramos;
+}
+
+/* ── Por dispositivo y por empleado, sin tope ────────────────────────────── */
+
+export type PeriodCounts = { scans: number; reviewClicks: number };
+
+/** Interacciones y clics a Google de cada pulsera en el período. */
+export async function getBraceletPeriodStats(
+  scope: StatsScope,
+  period: Period
+): Promise<Map<number, PeriodCounts>> {
+  const filas = await db
+    .select({
+      id: scans.braceletId,
+      scans: sql<number>`COUNT(*)`.mapWith(Number),
+      reviewClicks: sql<number>`COUNT(${scans.reviewClickedAt})`.mapWith(Number),
+    })
+    .from(scans)
+    .where(and(scopeCondition(scope), periodCondition(period.from, period.to)))
+    .groupBy(scans.braceletId);
+
+  return new Map(filas.map((fila) => [fila.id, fila]));
+}
+
+/** Interacciones y clics a Google de cada empleado en el período. */
+export async function getWaiterPeriodStats(
+  scope: StatsScope,
+  period: Period
+): Promise<Map<number, PeriodCounts>> {
+  const filas = await db
+    .select({
+      id: scans.waiterId,
+      scans: sql<number>`COUNT(*)`.mapWith(Number),
+      reviewClicks: sql<number>`COUNT(${scans.reviewClickedAt})`.mapWith(Number),
+    })
+    .from(scans)
+    .where(
+      and(
+        scopeCondition(scope),
+        periodCondition(period.from, period.to),
+        isNotNull(scans.waiterId)
+      )
+    )
+    .groupBy(scans.waiterId);
+
+  const mapa = new Map<number, PeriodCounts>();
+  for (const fila of filas) {
+    if (fila.id !== null) mapa.set(fila.id, fila);
+  }
+  return mapa;
+}
+
+/** Interacciones y clics a Google de cada cuenta en el período. */
+export async function getAccountPeriodStats(
+  scope: StatsScope,
+  period: Period
+): Promise<Map<number, PeriodCounts>> {
+  const filas = await db
+    .select({
+      id: scans.accountId,
+      scans: sql<number>`COUNT(*)`.mapWith(Number),
+      reviewClicks: sql<number>`COUNT(${scans.reviewClickedAt})`.mapWith(Number),
+    })
+    .from(scans)
+    .where(and(scopeCondition(scope), periodCondition(period.from, period.to)))
+    .groupBy(scans.accountId);
+
+  return new Map(filas.map((fila) => [fila.id, fila]));
+}
+
+/** Interacciones y clics a Google de cada local en el período. */
+export async function getLocationPeriodStats(
+  scope: StatsScope,
+  period: Period
+): Promise<Map<number, PeriodCounts>> {
+  const filas = await db
+    .select({
+      id: scans.locationId,
+      scans: sql<number>`COUNT(*)`.mapWith(Number),
+      reviewClicks: sql<number>`COUNT(${scans.reviewClickedAt})`.mapWith(Number),
+    })
+    .from(scans)
+    .where(and(scopeCondition(scope), periodCondition(period.from, period.to)))
+    .groupBy(scans.locationId);
+
+  return new Map(filas.map((fila) => [fila.id, fila]));
 }

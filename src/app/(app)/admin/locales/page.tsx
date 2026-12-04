@@ -1,15 +1,30 @@
 import Link from "next/link";
-import { Eye } from "lucide-react";
+import { Eye, Store } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { AccountFilter } from "@/components/admin/account-filter";
+import { Buscador } from "@/components/admin/buscador";
+import {
+  Acciones,
+  BarraDeFiltros,
+  ChipsDeFiltro,
+  Estado,
+  Fila,
+  Identidad,
+  ListaDeFilas,
+  Metricas,
+  Pastilla,
+  conParametro,
+  pct,
+} from "@/components/admin/filas";
 import { PageHeader } from "@/components/admin/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { EmptyState, Table, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { EmptyState } from "@/components/ui/table";
 import { listAccountOptions } from "@/db/queries/accounts";
 import { listLocations } from "@/db/queries/locations";
+import { getLocationPeriodStats } from "@/db/queries/stats";
 import { requireAdmin } from "@/lib/session";
+import { buildPeriod } from "@/lib/time";
 import { formatNumber } from "@/lib/utils";
 import { LocationRowActions, NewLocationDialog } from "./location-dialogs";
 
@@ -23,33 +38,50 @@ export async function generateMetadata() {
 }
 export const dynamic = "force-dynamic";
 
+/**
+ * Locales: una fila por local con su cuenta, si tiene cargado el enlace de
+ * reseñas —sin él, la página no lleva a Google— y lo que rindió en los últimos
+ * 30 días. Un filtro deja ver de un toque los que no tienen enlace.
+ */
 export default async function AdminLocationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cuenta?: string }>;
+  searchParams: Promise<{ cuenta?: string; q?: string; resena?: string }>;
 }) {
   await requireAdmin();
-  const [{ cuenta }, t, locale] = await Promise.all([
+  const [params, t, ts, locale] = await Promise.all([
     searchParams,
     getTranslations("Locales"),
+    getTranslations("Stats"),
     getLocale(),
   ]);
 
-  const cuentaId = cuenta ? Number.parseInt(cuenta, 10) : NaN;
+  const cuentaId = params.cuenta ? Number.parseInt(params.cuenta, 10) : NaN;
   const filtro = Number.isFinite(cuentaId) ? cuentaId : undefined;
 
-  const [locales, cuentas] = await Promise.all([
+  const [locales, cuentas, porLocal] = await Promise.all([
     listLocations({ accountId: filtro }),
     listAccountOptions(),
+    getLocationPeriodStats(filtro ? { accountId: filtro } : {}, buildPeriod("30d")),
   ]);
+
+  const sinResena = locales.filter((local) => !local.googleReviewUrl);
+  const soloSinResena = params.resena === "falta";
+  const texto = (params.q ?? "").trim().toLocaleLowerCase(locale);
+  const visibles = (soloSinResena ? sinResena : locales).filter(
+    (local) =>
+      !texto ||
+      [local.name, local.slug, local.accountName].some((valor) =>
+        valor.toLocaleLowerCase(locale).includes(texto)
+      )
+  );
 
   return (
     <>
       <PageHeader
         title={t("titulo")}
-        subtitle={t("subtitulo")}
+        subtitle={t("resumenLista", { total: locales.length, sinResena: sinResena.length })}
       >
-        <AccountFilter accounts={cuentas} />
         <NewLocationDialog accounts={cuentas} defaultAccountId={filtro} />
       </PageHeader>
 
@@ -58,97 +90,121 @@ export default async function AdminLocationsPage({
           <EmptyState>
             {t.rich("primeroUnaCuenta", {
               enlace: (chunks) => (
-                <Link
-                  href="/admin/cuentas"
-                  className="text-ex-blue-bright underline underline-offset-4"
-                >
+                <Link href="/admin/cuentas" className="text-ex-blue underline underline-offset-4">
                   {chunks}
                 </Link>
               ),
             })}
           </EmptyState>
         </Card>
-      ) : locales.length === 0 ? (
-        <Card>
-          <EmptyState>
-            {filtro ? t("sinLocalesDeCuenta") : t("sinLocales")}
-          </EmptyState>
-        </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <Table>
-            <Thead>
-              <tr>
-                <Th>{t("colLocal")}</Th>
-                <Th className="w-[190px]">{t("colCuenta")}</Th>
-                <Th className="w-[110px] text-center">{t("colResenas")}</Th>
-                <Th className="w-[100px] text-right">{t("colPulseras")}</Th>
-                <Th className="w-[100px] text-right">{t("colEscaneos")}</Th>
-                <Th className="w-[90px]">{t("colEstado")}</Th>
-                <Th className="w-[130px] text-right">{t("colAcciones")}</Th>
-              </tr>
-            </Thead>
-            <tbody>
-              {locales.map((local) => (
-                <Tr key={local.id} className={local.active ? undefined : "opacity-60"}>
-                  <Td>
-                    <Link
-                      href={`/admin/pulseras?local=${local.id}`}
-                      className="text-sm text-ex-text transition-colors hover:text-ex-blue-bright"
-                    >
-                      {local.name}
-                    </Link>
-                    <p className="font-mono text-[10px] text-ex-text-disabled">
-                      {local.slug}
-                    </p>
-                  </Td>
+        <>
+          <BarraDeFiltros>
+            <Buscador placeholder={t("buscarPlaceholder")} etiqueta={t("buscar")} />
+            <AccountFilter accounts={cuentas} />
+            <ChipsDeFiltro
+              etiqueta={t("colResenas")}
+              items={[
+                {
+                  clave: "todos",
+                  label: t("filtroTodos"),
+                  n: locales.length,
+                  href: conParametro("/admin/locales", params, "resena", null),
+                  activo: !soloSinResena,
+                },
+                ...(sinResena.length > 0 || soloSinResena
+                  ? [
+                      {
+                        clave: "falta",
+                        label: t("filtroSinResena"),
+                        n: sinResena.length,
+                        href: conParametro("/admin/locales", params, "resena", "falta"),
+                        activo: soloSinResena,
+                        aviso: true,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </BarraDeFiltros>
 
-                  <Td className="text-xs">{local.accountName}</Td>
+          {visibles.length === 0 ? (
+            <Card>
+              <EmptyState>
+                {locales.length === 0
+                  ? filtro
+                    ? t("sinLocalesDeCuenta")
+                    : t("sinLocales")
+                  : t("sinResultados")}
+              </EmptyState>
+            </Card>
+          ) : (
+            <ListaDeFilas
+              pie={
+                <p className="px-[18px] py-3 text-[13px] text-ex-text-muted">
+                  {t("pieLista", { n: visibles.length })}
+                </p>
+              }
+            >
+              {visibles.map((local, i) => {
+                const datos = porLocal.get(local.id) ?? { scans: 0, reviewClicks: 0 };
 
-                  <Td className="text-center">
-                    {local.googleReviewUrl ? (
-                      <Badge tone="active">{t("resenaCargada")}</Badge>
-                    ) : (
-                      <Badge tone="warning" title={t("resenaFaltaHint")}>
-                        {t("resenaFalta")}
-                      </Badge>
-                    )}
-                  </Td>
+                return (
+                  <Fila key={local.id} indice={i} apagada={!local.active}>
+                    <Identidad
+                      tono="claro"
+                      avatar={<Store className="size-[19px]" aria-hidden />}
+                      titulo={
+                        <Link
+                          href={`/admin/pulseras?local=${local.id}`}
+                          className="transition-colors hover:text-ex-blue"
+                        >
+                          {local.name}
+                        </Link>
+                      }
+                      subtitulo={local.accountName}
+                    />
 
-                  <Td className="num text-right text-sm text-ex-text">
-                    {formatNumber(local.braceletCount, locale)}
-                  </Td>
-                  <Td className="num text-right text-sm text-ex-text">
-                    {formatNumber(local.scanCount, locale)}
-                  </Td>
+                    <Estado
+                      className="flex-[0_0_190px]"
+                      arriba={
+                        local.googleReviewUrl ? (
+                          <Pastilla tono="verde">✓ {t("resenaCargadaLarga")}</Pastilla>
+                        ) : (
+                          <Pastilla tono="ambar" title={t("resenaFaltaHint")}>
+                            {t("resenaFaltaLarga")}
+                          </Pastilla>
+                        )
+                      }
+                      abajo={local.active ? t("activo") : t("inactivo")}
+                    />
 
-                  <Td>
-                    <Badge tone={local.active ? "active" : "inactive"}>
-                      {local.active ? t("activo") : t("inactivo")}
-                    </Badge>
-                  </Td>
+                    <Metricas
+                      items={[
+                        { etiqueta: t("colPulseras"), valor: formatNumber(local.braceletCount, locale) },
+                        { etiqueta: ts("colInteraccionesLargo"), valor: formatNumber(datos.scans, locale) },
+                        { etiqueta: ts("conversion"), valor: pct(datos.reviewClicks, datos.scans, locale), acento: true },
+                      ]}
+                    />
 
-                  <Td>
-                    <div className="flex items-center justify-end gap-1.5">
+                    <Acciones>
                       <Link
                         href={`/vista-previa?local=${local.id}`}
                         target="_blank"
                         title={t("verPaginaPublica")}
                         aria-label={t("verPaginaPublica")}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-control border
-                                   border-ex-border text-ex-text-muted transition-colors
-                                   hover:border-ex-blue/40 hover:text-ex-text"
+                        className="grid size-10 place-items-center rounded-[10px] border border-ex-border text-ex-text-secondary transition-colors hover:border-ex-blue/40 hover:text-ex-text"
                       >
-                        <Eye className="size-3.5" />
+                        <Eye className="size-4" />
                       </Link>
                       <LocationRowActions location={local} accounts={cuentas} />
-                    </div>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
+                    </Acciones>
+                  </Fila>
+                );
+              })}
+            </ListaDeFilas>
+          )}
+        </>
       )}
     </>
   );

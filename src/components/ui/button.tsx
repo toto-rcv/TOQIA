@@ -23,7 +23,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-ex-blue text-white shadow-[0_6px_16px_-8px_rgba(109,91,246,0.9)] hover:bg-ex-blue-deep",
+          "bg-ex-action text-ex-on-action shadow-[0_6px_16px_-8px_rgba(11,26,43,0.7)] hover:bg-ex-action-hover",
         secondary:
           "border border-ex-border bg-ex-surface text-ex-text shadow-subtle hover:border-ex-blue/45 hover:bg-ex-elevated",
         ghost:

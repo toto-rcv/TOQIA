@@ -13,9 +13,12 @@ midominio.com {
 	# La app de Next escucha en localhost:3000 (ver PORT en .env y PM2).
 	# Nunca se expone directo a internet.
 	reverse_proxy 127.0.0.1:3000 {
-		# Estos headers son los que lee src/lib/request-ip.ts para saber la IP
-		# real del cliente. Sin ellos, todos los escaneos quedarían con el
-		# mismo ip_hash (el del proxy).
+		# src/lib/request-ip.ts toma la IP real del cliente de la ÚLTIMA entrada
+		# de X-Forwarded-For (con TRUSTED_PROXY_HOPS=1). Estas líneas la
+		# SOBRESCRIBEN con la IP de la conexión, descartando lo que haya mandado
+		# el cliente, que podría ser falso. No las cambies por un "append".
+		# Si ponés Cloudflare delante, sacá estas dos líneas, configurá
+		# trusted_proxies con los rangos de Cloudflare y usá TRUSTED_PROXY_HOPS=2.
 		header_up X-Real-IP {remote_host}
 		header_up X-Forwarded-For {remote_host}
 		header_up X-Forwarded-Proto {scheme}

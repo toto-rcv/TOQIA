@@ -4,8 +4,16 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { contentTranslations, db } from "@/db";
 import { IDIOMA_POR_DEFECTO, IDIOMAS, type Idioma } from "@/i18n/locales";
+import {
+  normalizarBloquesDeHorario,
+  renglonesDelBloque,
+  type BloqueDeHorario,
+} from "@/lib/horarios";
 
+import { limpiarMarcas } from "./marcas";
 import { hayTraductor, traducir } from "./proveedor";
+
+export { limpiarMarcas } from "./marcas";
 
 /**
  * Traducción del contenido que carga cada local.
@@ -89,7 +97,39 @@ function textosDe(entidad: Entidad, campos: Record<string, unknown>): Pendiente[
     salida.push({ campo, texto, huella: huellaDe(texto) });
   }
 
+  // Los horarios viven en una columna JSON: se traducen el título de cada
+  // bloque y la parte de texto de cada renglón ("Lunes a jueves"), nunca las
+  // horas. Cada pieza es un campo virtual: `h<bloque>t` y `h<bloque>r<renglón>`.
+  if (entidad === "location" && "hoursBlocks" in campos) {
+    for (const [campo, texto] of piezasDeHorario(campos.hoursBlocks)) {
+      salida.push({ campo, texto, huella: huellaDe(texto) });
+    }
+  }
+
   return salida;
+}
+
+/** Las piezas traducibles de los horarios, como pares [campo, texto]. */
+function piezasDeHorario(valor: unknown): Array<[string, string]> {
+  const piezas: Array<[string, string]> = [];
+
+  normalizarBloquesDeHorario(valor).forEach((bloque, i) => {
+    if (bloque.title.trim()) piezas.push([`h${i}t`, bloque.title.trim()]);
+
+    renglonesDelBloque(bloque.text).forEach((renglon, j) => {
+      // Un renglón que es solo horas ("13:00–16:00") no tiene nada que traducir.
+      if (/\p{L}/u.test(renglon.izquierda)) {
+        piezas.push([`h${i}r${j}`, renglon.izquierda]);
+      }
+    });
+  });
+
+  return piezas;
+}
+
+/** ¿Es uno de los campos virtuales de los horarios? */
+function esCampoDeHorario(campo: string): boolean {
+  return /^h\d+(t|r\d+)$/.test(campo);
 }
 
 /* ── Escritura: al guardar en el panel ────────────────────────────────────── */
@@ -113,13 +153,34 @@ export async function traducirYGuardar(
   try {
     const pendientes = textosDe(entidad, campos);
 
-    // Los campos que quedaron vacíos —el local borró la descripción— no pueden
-    // dejar su traducción vieja dando vueltas: se mostraría un texto que ya no
-    // existe en el original.
+    const guardadas = await db
+      .select({
+        field: contentTranslations.field,
+        locale: contentTranslations.locale,
+        sourceHash: contentTranslations.sourceHash,
+      })
+      .from(contentTranslations)
+      .where(
+        and(
+          eq(contentTranslations.entity, entidad),
+          eq(contentTranslations.entityId, entityId)
+        )
+      );
+
+    // Los campos que quedaron vacíos —el local borró la descripción o un
+    // bloque de horarios— no pueden dejar su traducción vieja dando vueltas:
+    // se mostraría un texto que ya no existe en el original.
     const conTexto = new Set(pendientes.map((p) => p.campo));
-    const aBorrar = (CAMPOS_TRADUCIBLES[entidad] as readonly string[]).filter(
-      (campo) => !conTexto.has(campo)
+    const tocaHorarios = entidad === "location" && "hoursBlocks" in campos;
+    const candidatos = new Set<string>(
+      CAMPOS_TRADUCIBLES[entidad] as readonly string[]
     );
+    if (tocaHorarios) {
+      for (const fila of guardadas) {
+        if (esCampoDeHorario(fila.field)) candidatos.add(fila.field);
+      }
+    }
+    const aBorrar = [...candidatos].filter((campo) => !conTexto.has(campo));
     if (aBorrar.length > 0) {
       await db
         .delete(contentTranslations)
@@ -137,20 +198,6 @@ export async function traducirYGuardar(
     // Qué falta traducir de verdad. Un campo se rehace entero (los siete
     // idiomas) o no se toca: media traducción vieja y media nueva sería peor
     // que ninguna.
-    const guardadas = await db
-      .select({
-        field: contentTranslations.field,
-        locale: contentTranslations.locale,
-        sourceHash: contentTranslations.sourceHash,
-      })
-      .from(contentTranslations)
-      .where(
-        and(
-          eq(contentTranslations.entity, entidad),
-          eq(contentTranslations.entityId, entityId)
-        )
-      );
-
     const alDia = new Map<string, Set<string>>();
     for (const fila of guardadas) {
       const clave = `${fila.field}:${fila.sourceHash}`;
@@ -225,59 +272,43 @@ type FilaTraducida = {
 /**
  * Pide todos los textos en todos los idiomas.
  *
- * **El idioma original no se le pide a nadie.** El primer pedido devuelve qué
- * idioma detectó el traductor; para ese idioma se guarda el texto tal cual, que
- * es mejor traducción que cualquier ida y vuelta. Cuando el proveedor no sabe
- * detectar —el de respaldo no sabe— vuelve `null` y se piden los siete, que en
- * el peor caso traduce el castellano al castellano y devuelve lo mismo.
+ * **El castellano no se le pide a nadie.** Los locales escriben su carta en
+ * castellano, y para ese idioma se guarda el texto exactamente como lo
+ * escribieron: sin traducir "de vuelta" ni corregir nada. Antes el idioma de
+ * origen lo adivinaba el traductor, y cuando se equivocaba —un nombre de plato
+ * suelto, como "boletus", puede parecerle latín— pedía también el castellano
+ * y guardaba "boleto".
  *
- * Guardar también el idioma original —en vez de dejar esa fila vacía— hace que
- * leer sea uniforme: la carta pide su idioma y siempre encuentra algo, sin
- * tener que saber en qué idioma escribe cada local.
+ * Se guarda igual la fila en castellano —con el original— para que el
+ * recuento de "entidades al día" del mantenimiento siga viendo siete idiomas.
  */
 async function pedirTraducciones(
   pendientes: Pendiente[]
 ): Promise<FilaTraducida[]> {
   const textos = pendientes.map((p) => p.texto);
-
-  // El primero va solo porque de su respuesta sale el idioma original, y eso
-  // decide cuáles de los otros seis hace falta pedir.
-  //
-  // Y no es el primero de la lista: el primero es el castellano, que es
-  // justamente el idioma en el que casi todos los locales cargan su carta.
-  // Sondear con él sería gastar un pedido en traducir el español al español.
-  const primero = IDIOMAS.find((idioma) => idioma !== IDIOMA_POR_DEFECTO)!;
-  const inicial = await traducir(textos, primero);
-  if (!inicial) return [];
-
-  const origen = inicial.find((t) => t.origen)?.origen ?? null;
-
-  const porIdioma = new Map<Idioma, string[]>();
-  porIdioma.set(
-    primero,
-    inicial.map((t) => t.texto)
-  );
-
-  const restantes = IDIOMAS.filter(
-    (idioma) => idioma !== primero && idioma !== origen
-  );
+  const destinos = IDIOMAS.filter((idioma) => idioma !== IDIOMA_POR_DEFECTO);
 
   // En paralelo: son seis pedidos independientes y el usuario está esperando
   // con el formulario abierto.
   const respuestas = await Promise.all(
-    restantes.map(async (idioma) => [idioma, await traducir(textos, idioma)] as const)
+    destinos.map(async (idioma) => [idioma, await traducir(textos, idioma)] as const)
   );
 
+  const porIdioma = new Map<Idioma, string[]>();
   for (const [idioma, respuesta] of respuestas) {
     if (respuesta) porIdioma.set(idioma, respuesta.map((t) => t.texto));
   }
+
+  // Ninguna traducción: el proveedor está caído. Se avisa con una lista vacía
+  // para que el que llama no borre lo que ya tenía guardado.
+  if (porIdioma.size === 0) return [];
 
   const filas: FilaTraducida[] = [];
 
   pendientes.forEach((pendiente, i) => {
     for (const idioma of IDIOMAS) {
       const texto =
-        idioma === origen ? pendiente.texto : porIdioma.get(idioma)?.[i];
+        idioma === IDIOMA_POR_DEFECTO ? pendiente.texto : porIdioma.get(idioma)?.[i];
       if (!texto) continue;
       filas.push({
         campo: pendiente.campo,
@@ -337,6 +368,11 @@ export async function traduccionesDe(
   const mapa: Traducciones = new Map();
   if (ids.length === 0) return mapa;
 
+  // En castellano se muestra siempre lo que escribió el local, tal cual. Las
+  // filas en castellano de la base (de antes de este cambio podía haber
+  // alguna "corregida" por el traductor) no se usan para leer.
+  if (idioma === IDIOMA_POR_DEFECTO) return mapa;
+
   try {
     const filas = await db
       .select({
@@ -366,15 +402,9 @@ export async function traduccionesDe(
 }
 
 /**
- * Reemplaza los campos traducidos de un objeto, dejando el original donde no
- * haya traducción.
- *
- * El `?? original` no es una precaución teórica: es lo que se ve cuando el
- * local acaba de cargar un plato y el traductor estaba caído.
- */
-/**
  * Los textos del local (título de bienvenida, mensaje de cierre, etiqueta del
- * botón de menú) en el idioma pedido.
+ * botón de menú, horarios) en el idioma pedido, sin los asteriscos que marcan
+ * las palabras que no se traducen.
  *
  * Aparte de `conTraduccion` porque el objeto de la landing no lleva el `id` del
  * local adentro: viaja armado desde `queries/landing.ts` con lo justo para
@@ -386,34 +416,71 @@ export async function landingTraducida<T extends Record<string, unknown>>(
   idioma: Idioma
 ): Promise<T> {
   const traducciones = await traduccionesDe("location", [locationId], idioma);
-  if (traducciones.size === 0) return landing;
-
-  let copia: T | null = null;
+  const copia: Record<string, unknown> = { ...landing };
 
   for (const campo of CAMPOS_TRADUCIBLES.location as readonly string[]) {
+    const original = landing[campo];
+    if (typeof original !== "string") continue;
     const traducido = traducciones.get(`${locationId}:${campo}`);
-    if (!traducido || traducido === landing[campo]) continue;
-    copia ??= { ...landing };
-    (copia as Record<string, unknown>)[campo] = traducido;
+    copia[campo] = limpiarMarcas(traducido ?? original);
   }
 
-  return copia ?? landing;
+  if ("hoursBlocks" in landing) {
+    copia.hoursBlocks = horariosTraducidos(
+      landing.hoursBlocks,
+      (campo) => traducciones.get(`${locationId}:${campo}`)
+    );
+  }
+
+  return copia as T;
 }
 
+/** Rearma los bloques de horarios con las piezas traducidas. */
+function horariosTraducidos(
+  valor: unknown,
+  traduccion: (campo: string) => string | undefined
+): BloqueDeHorario[] | null {
+  const bloques = normalizarBloquesDeHorario(valor);
+  if (bloques.length === 0) return null;
+
+  return bloques.map((bloque, i) => {
+    const renglones = renglonesDelBloque(bloque.text).map((renglon, j) => {
+      const izquierda = limpiarMarcas(traduccion(`h${i}r${j}`) ?? renglon.izquierda);
+      // Las dos columnas se separan con dos espacios, como las escribe el local.
+      return renglon.derecha ? `${izquierda}  ${renglon.derecha}` : izquierda;
+    });
+
+    return {
+      icon: bloque.icon,
+      title: limpiarMarcas(traduccion(`h${i}t`) ?? bloque.title),
+      text: renglones.join("\n"),
+    };
+  });
+}
+
+/**
+ * Reemplaza los campos traducidos de un objeto, dejando el original donde no
+ * haya traducción, y quita los asteriscos de las palabras protegidas.
+ *
+ * El `?? original` no es una precaución teórica: es lo que se ve cuando el
+ * local acaba de cargar un plato y el traductor estaba caído.
+ */
 export function conTraduccion<T extends Record<string, unknown>>(
   entidad: Entidad,
   fila: T & { id: number },
   traducciones: Traducciones
 ): T {
-  if (traducciones.size === 0) return fila;
-
   let copia: T | null = null;
 
   for (const campo of CAMPOS_TRADUCIBLES[entidad] as readonly string[]) {
-    const traducido = traducciones.get(`${fila.id}:${campo}`);
-    if (!traducido || traducido === fila[campo]) continue;
+    const original = fila[campo];
+    if (typeof original !== "string") continue;
+
+    const final = limpiarMarcas(traducciones.get(`${fila.id}:${campo}`) ?? original);
+    if (final === original) continue;
+
     copia ??= { ...fila };
-    (copia as Record<string, unknown>)[campo] = traducido;
+    (copia as Record<string, unknown>)[campo] = final;
   }
 
   return copia ?? fila;

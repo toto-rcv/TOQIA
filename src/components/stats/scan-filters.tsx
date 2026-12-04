@@ -6,7 +6,9 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
+import { ACCIONES } from "@/lib/acciones";
 import { cn } from "@/lib/utils";
+import { IDIOMAS, NOMBRE_DE_IDIOMA } from "@/i18n/locales";
 
 type Option = { id: number; name: string };
 type BraceletOption = { id: number; code: string; locationId: number };
@@ -33,6 +35,7 @@ export function ScanFiltersBar({
   exportPath: string;
 }) {
   const t = useTranslations("Escaneos");
+  const ta = useTranslations("Acciones");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -44,9 +47,11 @@ export function ScanFiltersBar({
   const desde = searchParams.get("desde") ?? "";
   const hasta = searchParams.get("hasta") ?? "";
   const convertidos = searchParams.get("convertidos") === "1";
+  const accion = searchParams.get("accion") ?? "";
+  const idioma = searchParams.get("idioma") ?? "";
 
   const hayFiltros = Boolean(
-    local || pulsera || camarero || desde || hasta || convertidos
+    local || pulsera || camarero || desde || hasta || convertidos || accion || idioma
   );
 
   // Al elegir un local, los selectores de pulsera y camarero se limitan a él.
@@ -143,6 +148,42 @@ export function ScanFiltersBar({
           {camarerosVisibles.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="f-accion">{t("accion")}</Label>
+        <Select
+          id="f-accion"
+          value={accion}
+          disabled={pending}
+          onChange={(event) => actualizar("accion", event.target.value)}
+          className="text-[13px] sm:w-[160px]"
+        >
+          <option value="">{t("todasLasAcciones")}</option>
+          {ACCIONES.map((item) => (
+            <option key={item} value={item}>
+              {ta(item)}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="f-idioma">{t("idioma")}</Label>
+        <Select
+          id="f-idioma"
+          value={idioma}
+          disabled={pending}
+          onChange={(event) => actualizar("idioma", event.target.value)}
+          className="text-[13px] sm:w-[140px]"
+        >
+          <option value="">{t("todosLosIdiomas")}</option>
+          {IDIOMAS.map((item) => (
+            <option key={item} value={item}>
+              {NOMBRE_DE_IDIOMA[item]}
             </option>
           ))}
         </Select>

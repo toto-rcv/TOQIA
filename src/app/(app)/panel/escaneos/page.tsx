@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/admin/page-header";
 import { ScanFiltersBar } from "@/components/stats/scan-filters";
-import { ScansTable } from "@/components/stats/scans-table";
+import { InteraccionesLista } from "@/components/stats/interacciones-lista";
 import { listBraceletOptions } from "@/db/queries/bracelets";
 import { listLocationOptions } from "@/db/queries/locations";
 import { listScans } from "@/db/queries/scans";
@@ -72,7 +72,7 @@ export default async function PanelScansPage({
         exportPath="/panel/escaneos/export"
       />
 
-      <ScansTable
+      <InteraccionesLista
         paged={escaneos}
         basePath="/panel/escaneos"
         searchParams={params as Record<string, string | undefined>}

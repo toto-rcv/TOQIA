@@ -41,7 +41,7 @@ export function MetricTile({
       className={cn(
         "rounded-card border p-4 sm:p-5",
         highlight
-          ? "border-transparent bg-ex-ink text-white shadow-pop"
+          ? "border-transparent bg-ex-ink text-white shadow-pop dark:border-ex-border"
           : "border-ex-border bg-ex-surface shadow-card"
       )}
     >

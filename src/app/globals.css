@@ -40,38 +40,63 @@
     --ex-scrollbar: 215 219 236;
     --ex-scrollbar-hover: 194 199 224;
     --ex-chart-reviews: 30 58 138;
+    --ex-chart-scans: 10 145 173;
+    /* Botón principal y pestaña activa: en claro es el azul noche de siempre. */
+    --ex-action: 11 26 43;
+    --ex-action-hover: 22 48 74;
+    --ex-on-action: 255 255 255;
+    /* Los cinco colores del gráfico de idiomas. */
+    --ex-lang-1: 14 116 144;
+    --ex-lang-2: 60 207 228;
+    --ex-lang-3: 30 58 138;
+    --ex-lang-4: 242 169 59;
+    --ex-lang-5: 154 168 186;
   }
 
-  /* Modo oscuro del panel. La clase `dark` solo se pone en <html> dentro de
-     /admin, /panel y /distribuidor (ver el script del layout y ThemeToggle),
-     así que el login, la landing y la carta, que también usan tokens `ex-*`,
-     se quedan siempre claros. */
+  /* Modo oscuro del panel: es el tema por defecto (ver `lib/tema.ts`). Los
+     valores salen del mockup del dueño, muestreados píxel a píxel: fondo azul
+     marino casi negro, tarjetas en azul oscuro con borde azulado, cian
+     eléctrico (#03CBFD) como acento, verde azulado para los "+%" y dorado
+     para las medallas y los idiomas secundarios.
+     La clase `dark` solo se pone en <html> dentro de /admin, /panel,
+     /distribuidor y /empresa (ver el script del layout y TemaDelPanel), así
+     que el login, la landing y la carta, que también usan tokens `ex-*`, se
+     quedan siempre claros. */
   html.dark {
     color-scheme: dark;
-    --ex-black: 11 17 24;
-    --ex-navy: 8 13 19;
-    --ex-surface: 18 26 36;
-    --ex-elevated: 24 34 46;
-    --ex-border: 36 49 64;
-    --ex-border-subtle: 28 39 51;
-    --ex-text: 230 237 245;
-    --ex-text-secondary: 180 193 208;
-    --ex-text-muted: 141 155 173;
-    --ex-text-disabled: 90 104 122;
-    --ex-blue: 60 200 220;
-    --ex-blue-bright: 27 191 216;
-    --ex-blue-deep: 127 227 240;
-    --ex-blue-wash: 15 52 64;
-    --ex-ink: 26 53 80;
-    --ex-ink-soft: 34 68 106;
-    --ex-cyan: 95 224 240;
-    --ex-success: 47 203 143;
-    --ex-warning: 240 162 59;
+    --ex-black: 2 8 15; /* #02080F  lienzo */
+    --ex-navy: 1 5 10; /* #01050A  zonas hundidas */
+    --ex-surface: 2 16 28; /* #02101C  tarjeta */
+    --ex-elevated: 7 27 42; /* #071B2A  selectores, pestañas, hover */
+    --ex-border: 19 52 72; /* #133448 */
+    --ex-border-subtle: 12 35 50; /* #0C2332 */
+    --ex-text: 240 247 255; /* #F0F7FF */
+    --ex-text-secondary: 203 217 231; /* #CBD9E7 */
+    --ex-text-muted: 148 168 190; /* #94A8BE  7.9:1 sobre la tarjeta */
+    --ex-text-disabled: 105 124 146; /* #697C92  4.7:1 */
+    --ex-blue: 3 203 253; /* #03CBFD  acento */
+    --ex-blue-bright: 3 203 253;
+    --ex-blue-deep: 88 230 240; /* #58E6F0  texto del ítem activo */
+    --ex-blue-wash: 0 34 59; /* #00223B  fondo del ítem activo */
+    --ex-ink: 3 24 44; /* #03182C  tarjeta destacada del Resumen */
+    --ex-ink-soft: 8 38 62;
+    --ex-cyan: 88 230 240;
+    --ex-success: 22 197 173; /* #16C5AD */
+    --ex-warning: 253 171 50; /* #FDAB32 */
     --ex-danger: 255 107 111;
     --ex-neutral: 138 144 168;
-    --ex-scrollbar: 44 58 75;
-    --ex-scrollbar-hover: 61 79 100;
-    --ex-chart-reviews: 129 140 248;
+    --ex-scrollbar: 25 55 78;
+    --ex-scrollbar-hover: 38 78 105;
+    --ex-chart-reviews: 3 119 206; /* #0377CE  "fueron a Google" */
+    --ex-chart-scans: 3 203 253; /* #03CBFD  interacciones */
+    --ex-action: 3 203 253; /* pestaña "30 días" del mockup */
+    --ex-action-hover: 88 220 255;
+    --ex-on-action: 2 12 22; /* texto oscuro sobre el cian: 11:1 */
+    --ex-lang-1: 1 163 253;
+    --ex-lang-2: 0 222 241;
+    --ex-lang-3: 64 219 205;
+    --ex-lang-4: 253 171 50;
+    --ex-lang-5: 253 202 67;
   }
 
   * {
@@ -139,6 +164,12 @@
     @apply border-ex-blue/45;
   }
 
+  /* La flecha del select es un SVG fijo gris: en oscuro se cambia por una
+     clara para que no se pierda sobre el azul marino. */
+  html.dark .ex-select {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394A8BE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
   .ex-select option,
   .ex-select optgroup {
     background-color: rgb(var(--ex-surface));
@@ -175,8 +206,8 @@
   }
 
   .ex-btn-primary {
-    @apply ex-btn bg-ex-ink text-white shadow-[0_6px_16px_-8px_rgba(11,26,43,0.7)]
-           hover:bg-ex-ink-soft;
+    @apply ex-btn bg-ex-action text-ex-on-action shadow-[0_6px_16px_-8px_rgba(11,26,43,0.7)]
+           hover:bg-ex-action-hover;
   }
 
   .ex-btn-ghost {
@@ -324,20 +355,9 @@
     @apply min-h-dvh bg-tq-night text-tq-night-ink;
   }
 
-  .tq-cat-card {
-    @apply rounded-[22px] border border-tq-cream-border bg-white px-[18px] pb-1.5 pt-[18px];
-    box-shadow:
-      0 1px 2px rgba(20, 24, 33, 0.04),
-      0 14px 30px -24px rgba(20, 24, 33, 0.25);
-  }
-
   .tq-cat-title {
     @apply text-[19px] font-semibold leading-tight tracking-[-0.01em] text-tq-night-ink
            lg:text-[21px];
-  }
-
-  .tq-dish {
-    @apply flex items-baseline gap-4 border-t border-tq-night-line py-3;
   }
 
   .tq-price {

@@ -8,6 +8,8 @@ import {
   getLocationForAccount,
 } from "@/db/queries/locations";
 import { hasVisibleMenu } from "@/db/queries/menu";
+import { idiomaActual } from "@/i18n/actual";
+import { landingTraducida } from "@/lib/traduccion/contenido";
 import { requireUser } from "@/lib/session";
 
 export async function generateMetadata() {
@@ -52,9 +54,12 @@ export default async function VistaPreviaPage({
   // Para que el botón "Ver menú" se comporte igual que en la página real:
   // hace falta saber si hay platos cargados y con qué pulsera armar el link
   // a la carta. Cualquiera de las del local sirve.
-  const [tieneCarta, codigos] = await Promise.all([
+  // Igual que la página real: los textos del local en el idioma elegido y
+  // sin los asteriscos de las palabras que no se traducen.
+  const [tieneCarta, codigos, traducida] = await Promise.all([
     hasVisibleMenu(location.id),
     getBraceletCodesOfLocation(location.id),
+    idiomaActual().then((idioma) => landingTraducida(location.id, location, idioma)),
   ]);
 
   return (
@@ -63,7 +68,7 @@ export default async function VistaPreviaPage({
         {t("aviso")}
       </div>
       <LandingView
-        landing={location}
+        landing={traducida}
         token={null}
         code={codigos[0]}
         hasMenu={tieneCarta}

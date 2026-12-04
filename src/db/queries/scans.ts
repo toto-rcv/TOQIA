@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
 
-import { accounts, bracelets, db, locations, scans, waiters } from "@/db";
+import { accounts, bracelets, db, locations, scanEvents, scans, waiters } from "@/db";
 import {
   buildPaged,
   offsetOf,
@@ -16,6 +16,10 @@ export type ScanFilters = {
   waiterId?: number;
   /** Solo los escaneos que terminaron en la reseña. */
   onlyConverted?: boolean;
+  /** Solo las interacciones en las que el cliente hizo esto (`scan_events.kind`). */
+  action?: string;
+  /** Solo las que se vieron en este idioma. */
+  locale?: string;
   /** Inclusive, en UTC. */
   from?: Date;
   /** Inclusive, en UTC. */
@@ -33,6 +37,10 @@ export type ScanRow = {
   waiterName: string | null;
   userAgent: string | null;
   ipHash: string | null;
+  /** Idioma en que vio la página. Nulo en las anteriores a que se registrara. */
+  locale: string | null;
+  /** Qué tocó después de abrirla, en el orden en que lo hizo. */
+  acciones: string[];
 };
 
 function buildWhere(filters: ScanFilters): SQL | undefined {
@@ -45,6 +53,12 @@ function buildWhere(filters: ScanFilters): SQL | undefined {
   if (filters.onlyConverted) condiciones.push(isNotNull(scans.reviewClickedAt));
   if (filters.from) condiciones.push(gte(scans.scannedAt, filters.from));
   if (filters.to) condiciones.push(lte(scans.scannedAt, filters.to));
+  if (filters.locale) condiciones.push(eq(scans.locale, filters.locale));
+  if (filters.action) {
+    condiciones.push(
+      sql`EXISTS (SELECT 1 FROM ${scanEvents} WHERE ${scanEvents.scanId} = ${scans.id} AND ${scanEvents.kind} = ${filters.action})`
+    );
+  }
 
   if (condiciones.length === 0) return undefined;
   return and(...condiciones);
@@ -61,7 +75,45 @@ const SELECCION = {
   waiterName: waiters.name,
   userAgent: scans.userAgent,
   ipHash: scans.ipHash,
+  locale: scans.locale,
 };
+
+/**
+ * Le agrega a cada interacción lo que tocó después de abrir la página.
+ * Una consulta para toda la página de resultados, no una por fila. Si la base
+ * todavía no tiene la tabla de eventos, las filas salen sin acciones.
+ */
+async function conAcciones<T extends { id: number }>(
+  filas: T[]
+): Promise<Array<T & { acciones: string[] }>> {
+  const porInteraccion = new Map<number, string[]>();
+
+  if (filas.length > 0) {
+    try {
+      const eventos = await db
+        .select({ scanId: scanEvents.scanId, kind: scanEvents.kind })
+        .from(scanEvents)
+        .where(
+          inArray(
+            scanEvents.scanId,
+            filas.map((fila) => fila.id)
+          )
+        )
+        .orderBy(asc(scanEvents.createdAt), asc(scanEvents.id));
+
+      for (const evento of eventos) {
+        const lista = porInteraccion.get(evento.scanId) ?? [];
+        // Dos cambios de idioma en la misma visita se muestran una vez.
+        if (!lista.includes(evento.kind)) lista.push(evento.kind);
+        porInteraccion.set(evento.scanId, lista);
+      }
+    } catch (error) {
+      console.error("[scans] no se pudieron leer los eventos", error);
+    }
+  }
+
+  return filas.map((fila) => ({ ...fila, acciones: porInteraccion.get(fila.id) ?? [] }));
+}
 
 /**
  * Una página de escaneos.
@@ -93,10 +145,12 @@ export async function listScans(
       .where(where),
   ]);
 
-  const data = filas.map((fila) => ({
-    ...fila,
-    waiterName: fila.waiterName ?? null,
-  }));
+  const data = await conAcciones(
+    filas.map((fila) => ({
+      ...fila,
+      waiterName: fila.waiterName ?? null,
+    }))
+  );
 
   return buildPaged(data, totales[0]?.total ?? 0, pagination);
 }
@@ -121,5 +175,12 @@ export async function listScansForExport(
     .orderBy(desc(scans.scannedAt), desc(scans.id))
     .limit(limit);
 
-  return filas.map((fila) => ({ ...fila, waiterName: fila.waiterName ?? null }));
+  // Las acciones se piden de a tandas: un IN con cincuenta mil ids no entra
+  // en un solo paquete de MySQL.
+  const base = filas.map((fila) => ({ ...fila, waiterName: fila.waiterName ?? null }));
+  const salida: ScanRow[] = [];
+  for (let i = 0; i < base.length; i += 2000) {
+    salida.push(...(await conAcciones(base.slice(i, i + 2000))));
+  }
+  return salida;
 }

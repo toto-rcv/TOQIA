@@ -33,6 +33,7 @@ export default async function AdminLayout({
     { href: "/admin/pulseras", label: t("pulseras"), icon: "pulseras" },
     { href: "/admin/camareros", label: t("empleados"), icon: "camareros" },
     { href: "/admin/escaneos", label: t("escaneos"), icon: "escaneos" },
+    { href: "/admin/club", label: t("club"), icon: "club" },
     { href: "/admin/usuarios", label: t("usuarios"), icon: "usuarios" },
     { href: "/admin/mantenimiento", label: t("mantenimiento"), icon: "mantenimiento" },
   ];

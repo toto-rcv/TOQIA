@@ -30,7 +30,7 @@ import type { SeriesPoint } from "@/db/queries/stats";
 // Cian de Toqia para las interacciones y azul noche para las que fueron a
 // Google: se distinguen por luminosidad (no solo por tono) y los dos pasan
 // 3:1 contra el blanco de la tarjeta.
-const COLOR_SCANS = "#0A91AD";
+const COLOR_SCANS = "rgb(var(--ex-chart-scans))";
 // El azul noche se aclara en modo oscuro (sobre una tarjeta oscura no se
 // vería), así que, como la grilla y los ejes, sale de las variables del panel.
 const COLOR_REVIEWS = "rgb(var(--ex-chart-reviews))";

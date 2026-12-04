@@ -25,22 +25,15 @@ export async function SelectorIdioma({
 
   const BanderaActual = BANDERAS[actual as Idioma] ?? BANDERAS.es;
 
+  // "landing": cristal blanco sobre la foto de portada.
+  // "carta": píldora blanca sobre el fondo blanco roto de la carta.
   const marco =
     tono === "landing"
-      ? "border-tq-gold/45 bg-black/55 text-tq-gold-soft"
-      : "border-tq-night-line bg-tq-night-raised text-tq-night-soft";
-  const panel =
-    tono === "landing"
-      ? "border-tq-gold/30 bg-tq-surface"
-      : "border-tq-night-line bg-tq-night-raised";
-  const opcion =
-    tono === "landing"
-      ? "text-tq-text-muted hover:bg-tq-elevated hover:text-tq-text"
-      : "text-tq-night-soft hover:bg-tq-night hover:text-tq-night-ink";
-  const opcionActual =
-    tono === "landing"
-      ? "bg-tq-elevated font-semibold text-tq-gold"
-      : "bg-tq-night font-semibold text-tq-champagne";
+      ? "border-white/40 bg-white/15 text-white backdrop-blur-md"
+      : "border-tq-cream-border bg-white text-tq-ink shadow-[0_1px_2px_rgba(20,24,33,0.06)] dark:border-ex-border dark:bg-ex-surface dark:text-ex-text";
+  const panel = "border-tq-cream-border bg-white dark:border-ex-border dark:bg-ex-surface";
+  const opcion = "text-tq-ink hover:bg-tq-cream dark:text-ex-text dark:hover:bg-ex-elevated";
+  const opcionActual = "bg-tq-blue-wash font-semibold text-tq-blue dark:bg-ex-blue-wash dark:text-ex-blue-deep";
 
   return (
     <details className="group relative">
@@ -58,7 +51,7 @@ export async function SelectorIdioma({
 
       <form
         action={cambiarIdioma}
-        className={`absolute ${align === "right" ? "right-0" : "left-0"} top-[calc(100%+8px)] z-50 min-w-[190px] overflow-hidden rounded-2xl border py-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.8)] ${panel}`}
+        className={`tq-anim-menu absolute ${align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"} top-[calc(100%+8px)] z-50 min-w-[190px] overflow-hidden rounded-2xl border p-1.5 shadow-[0_20px_44px_-16px_rgba(15,20,30,0.45)] ${panel}`}
       >
         <VolverAInput initialVolverA={volverA} />
 
@@ -74,8 +67,10 @@ export async function SelectorIdioma({
               value={idioma}
               lang={idioma}
               aria-current={esActual ? "true" : undefined}
+              data-evento="idioma"
+              data-detalle={idioma}
               className={
-                "flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-[14px] transition-colors " +
+                "flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 text-left text-[14px] transition-colors " +
                 (esActual ? opcionActual : opcion)
               }
             >

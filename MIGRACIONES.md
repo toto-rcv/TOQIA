@@ -78,6 +78,9 @@ nada: el script hace las conversiones a mano, una por una.
 | 6 | Agrega `locations.menu_header_image_url` (la imagen que encabeza la carta) |
 | 6b | Agrega `menu_categories.icon` (el ícono de cada categoría) |
 | 7 | Agrega `locations.menu_mode` y **congela la elección de cada local**: el que tenía PDF y ninguna carta cargada en Toqia queda en `pdf`, el resto en `toqia`. Así ningún local se queda sin el botón “Ver menú” el día que se sube el cambio. |
+| 8 | Agrega `scans.locale` (idioma en que se vio la página) y crea `scan_events` (qué toca el cliente después de abrirla: carta, Wi-Fi, horarios, idioma…). Hay que aplicarlo al subir este cambio: sin la columna, la página de Interacciones del panel falla (el registro de cada interacción sigue funcionando igual). |
+| 9 | Agrega `locations.price_color` y `locations.currency_color` (colores `#RRGGBB` de los precios de la carta, nulos = el color de siempre) y `menu_items.allergens` (JSON con los códigos de alérgenos de cada plato, nulo = ninguno). Hay que aplicarlo al subir este cambio: sin las columnas, la carta pública y la del panel fallan al leer el local o los platos. |
+| 10 | **Club de recompensas**: crea `club_programs`, `club_members`, `club_sessions`, `club_email_codes`, `club_cards`, `club_rewards`, `club_devices`, `club_events` y `club_admin_access`, y agrega `waiters.pin_hash`. Ver `CLUB.md`. |
 
 Antes de cada cambio consulta `information_schema` y saltea lo que ya está
 aplicado. La salida te dice qué hizo y qué encontró hecho:

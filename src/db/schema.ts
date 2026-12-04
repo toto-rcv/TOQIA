@@ -21,6 +21,7 @@ import {
 // su cuenta, fuera del resolvedor de rutas de Next, y con el alias no lo
 // encontraría.
 import type { BloqueDeHorario } from "../lib/horarios";
+import { ACCIONES, type Accion } from "../lib/acciones";
 
 /* ───────────────────────────────────────────────────────────────────────────
    Jerarquía del dominio
@@ -173,6 +174,12 @@ export const locations = mysqlTable(
     menuButtonIcon: varchar("menu_button_icon", { length: 40 }),
     // Moneda con la que se muestran los precios de la carta.
     currency: varchar("currency", { length: 8 }).notNull().default("€"),
+    /* Colores de los precios en la carta pública, `#RRGGBB` (se validan en
+       `lib/color.ts` antes de guardar). Nulos = el color de siempre, así los
+       locales que ya existían no cambian. El símbolo de moneda nulo sigue al
+       color de los números. */
+    priceColor: varchar("price_color", { length: 7 }),
+    currencyColor: varchar("currency_color", { length: 7 }),
 
     /* ── Horarios y Wi-Fi ─────────────────────────────────────────────────
        Los dos únicos accesos que no llevan a ninguna parte: abren un panel
@@ -270,6 +277,11 @@ export const waiters = mysqlTable(
       .references(() => locations.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 255 }).notNull(),
     active: boolean("active").notNull().default(true),
+    /* PIN de 4 dígitos con el que se identifica en el modo validación del
+       Club. Se guarda su HMAC (ver `lib/club/cripto.ts`), nunca el número:
+       es determinista para poder buscar al empleado por PIN y comprobar que
+       no se repita dentro del local. Nulo = todavía no tiene PIN. */
+    pinHash: varchar("pin_hash", { length: 64 }),
     createdAt: datetime("created_at")
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -326,6 +338,10 @@ export const menuItems = mysqlTable(
     // decimal y no float: con float, 19.90 se guarda como 19.899999618530273.
     price: decimal("price", { precision: 10, scale: 2 }),
     imageUrl: text("image_url"),
+    // Alérgenos del plato: lista de códigos de `lib/alergenos.ts` (los 14 de
+    // declaración obligatoria), cada uno una sola vez. Nulo = ninguno, así los
+    // platos que ya existían no cambian.
+    allergens: json("allergens").$type<string[]>(),
 
     position: smallint("position").notNull().default(0),
     // Sin stock hoy: se muestra tachado en vez de desaparecer, así el cliente
@@ -505,6 +521,12 @@ export const scans = mysqlTable(
     userAgent: varchar("user_agent", { length: 512 }),
     // SHA-256(salt + ip). Nunca se guarda la IP en claro.
     ipHash: varchar("ip_hash", { length: 64 }),
+
+    /* Idioma en el que la persona vio la página: el que resolvió next-intl al
+       abrirla y, si después lo cambió con el selector, el que eligió. De acá
+       sale «Idiomas más utilizados». Nulo en las interacciones anteriores a
+       que existiera la columna. */
+    locale: varchar("locale", { length: 5 }),
   },
   (table) => [
     index("scans_bracelet_idx").on(table.braceletId),
@@ -519,6 +541,39 @@ export const scans = mysqlTable(
     // pulsera desde el mismo dispositivo.
     index("scans_dedupe_idx").on(table.braceletId, table.ipHash, table.scannedAt),
   ]
+);
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Qué hace el cliente después de abrir la página
+
+   Cada interacción (`scans`) puede tener varios eventos: tocó la carta, abrió
+   el Wi-Fi, cambió de idioma… Es lo que alimenta «Contenido más utilizado»
+   en el Resumen y la columna de acciones en Interacciones.
+
+   El clic a Google NO va acá: ya vive en `scans.review_clicked_at` desde el
+   principio y todas las tasas de conversión salen de ahí.
+
+   Cuelga de la interacción con ON DELETE CASCADE, así que borrar una pulsera,
+   un local o una cuenta se lleva sus eventos sin código extra.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+export const scanEventKinds = ACCIONES;
+export type ScanEventKind = Accion;
+
+export const scanEvents = mysqlTable(
+  "scan_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    scanId: bigint("scan_id", { mode: "number" })
+      .notNull()
+      .references(() => scans.id, { onDelete: "cascade" }),
+    /** Uno de `scanEventKinds`. varchar y no enum: sumar un tipo no migra. */
+    kind: varchar("kind", { length: 16 }).notNull(),
+    /** Dato extra del evento. Hoy solo lo usa "idioma": el idioma elegido. */
+    detail: varchar("detail", { length: 16 }),
+    createdAt: datetime("created_at").notNull(),
+  },
+  (table) => [index("scan_events_scan_kind_idx").on(table.scanId, table.kind)]
 );
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -691,6 +746,7 @@ export type Bracelet = typeof bracelets.$inferSelect;
 export type NewBracelet = typeof bracelets.$inferInsert;
 export type Scan = typeof scans.$inferSelect;
 export type NewScan = typeof scans.$inferInsert;
+export type ScanEvent = typeof scanEvents.$inferSelect;
 export type SubscriptionStatus = (typeof subscriptionStatuses)[number];
 export type MenuCategory = typeof menuCategories.$inferSelect;
 export type NewMenuCategory = typeof menuCategories.$inferInsert;
@@ -698,3 +754,252 @@ export type MenuItem = typeof menuItems.$inferSelect;
 export type NewMenuItem = typeof menuItems.$inferInsert;
 export type ContentTranslation = typeof contentTranslations.$inferSelect;
 export type NewContentTranslation = typeof contentTranslations.$inferInsert;
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Club de recompensas (TOQIA Club)
+
+   Tarjeta de sellos digital por local. El cliente se registra una vez con su
+   email y usa la misma cuenta en todos los locales, pero cada local solo ve
+   su propia tarjeta: alias, sellos y fechas. **El email nunca sale de estas
+   tablas hacia el panel de un negocio**: solo lo leen el login del cliente y
+   las pantallas de /admin, que dejan registro en `club_admin_access`.
+
+     club_programs   la configuración del club de cada local (uno por local)
+     club_members    el cliente: su email y poco más
+     club_cards      su tarjeta en un local: alias y sellos
+     club_rewards    cada recompensa desbloqueada, con sus condiciones copiadas
+     club_events     cada sello y cada canje, con empleado y dispositivo
+   ─────────────────────────────────────────────────────────────────────────── */
+
+export const clubRewardTypes = ["percent", "amount", "item", "experience"] as const;
+export type ClubRewardType = (typeof clubRewardTypes)[number];
+
+export const clubPrograms = mysqlTable(
+  "club_programs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    locationId: int("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    // Apagado por defecto: un local nuevo no muestra el Club hasta que lo activa.
+    enabled: boolean("enabled").notNull().default(false),
+    stampsRequired: smallint("stamps_required").notNull().default(10),
+    // En céntimos. Nulo = cualquier compra suma un sello.
+    minPurchaseCents: int("min_purchase_cents"),
+    rewardType: mysqlEnum("reward_type", clubRewardTypes).notNull().default("percent"),
+    // Porcentaje (percent) o euros (amount). Nulo en item y experience.
+    rewardValue: decimal("reward_value", { precision: 10, scale: 2 }),
+    // Qué se regala en item y experience: "un café", "un menú para dos".
+    rewardLabel: varchar("reward_label", { length: 160 }),
+    // Id del catálogo de íconos de la carta (`lib/menu-icons.ts`).
+    stampIcon: varchar("stamp_icon", { length: 40 }),
+    // Días que dura una recompensa desbloqueada. Nulo = no caduca.
+    rewardExpiryDays: smallint("reward_expiry_days"),
+    minRedeemCents: int("min_redeem_cents"),
+    maxDiscountCents: int("max_discount_cents"),
+    terms: varchar("terms", { length: 300 }),
+    // Minutos mínimos entre dos sellos de la misma tarjeta.
+    cooldownMinutes: smallint("cooldown_minutes").notNull().default(10),
+    // Máximo de sellos por tarjeta y día. Nulo = sin límite.
+    dailyLimit: smallint("daily_limit"),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: datetime("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`)
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [uniqueIndex("club_programs_location_uq").on(table.locationId)]
+);
+
+export const clubMembers = mysqlTable(
+  "club_members",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    // Siempre en minúsculas y sin espacios (ver `normalizarEmail`).
+    email: varchar("email", { length: 255 }).notNull(),
+    // Opcional, lo escribe el propio cliente. Es lo único personal que ve el local.
+    firstName: varchar("first_name", { length: 60 }),
+    locale: varchar("locale", { length: 8 }),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    lastSeenAt: datetime("last_seen_at"),
+  },
+  (table) => [uniqueIndex("club_members_email_uq").on(table.email)]
+);
+
+export const clubSessions = mysqlTable(
+  "club_sessions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    memberId: int("member_id")
+      .notNull()
+      .references(() => clubMembers.id, { onDelete: "cascade" }),
+    // SHA-256 del token de la cookie: con la tabla a la vista no se entra.
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    expiresAt: datetime("expires_at").notNull(),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("club_sessions_token_uq").on(table.tokenHash),
+    index("club_sessions_member_idx").on(table.memberId),
+  ]
+);
+
+export const clubEmailCodes = mysqlTable(
+  "club_email_codes",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    email: varchar("email", { length: 255 }).notNull(),
+    // "acceso" para entrar; "cambio" para confirmar un email nuevo.
+    purpose: varchar("purpose", { length: 16 }).notNull().default("acceso"),
+    memberId: int("member_id"),
+    codeHash: varchar("code_hash", { length: 64 }).notNull(),
+    attempts: smallint("attempts").notNull().default(0),
+    expiresAt: datetime("expires_at").notNull(),
+    consumedAt: datetime("consumed_at"),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("club_email_codes_email_idx").on(table.email, table.createdAt)]
+);
+
+export const clubCards = mysqlTable(
+  "club_cards",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    memberId: int("member_id")
+      .notNull()
+      .references(() => clubMembers.id, { onDelete: "cascade" }),
+    locationId: int("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    // Lo que ve el local en lugar del email: "4F2K".
+    alias: varchar("alias", { length: 8 }).notNull(),
+    // Sellos de la tarjeta en curso. Vuelve a 0 al desbloquear la recompensa.
+    stamps: smallint("stamps").notNull().default(0),
+    lastStampAt: datetime("last_stamp_at"),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("club_cards_member_location_uq").on(table.memberId, table.locationId),
+    index("club_cards_location_idx").on(table.locationId),
+  ]
+);
+
+/** Las condiciones de la recompensa tal como estaban al desbloquearla. */
+export type ClubRewardSnapshot = {
+  type: ClubRewardType;
+  value: number | null;
+  label: string | null;
+  minRedeemCents: number | null;
+  maxDiscountCents: number | null;
+  terms: string | null;
+  stampsRequired: number;
+};
+
+export const clubRewards = mysqlTable(
+  "club_rewards",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    cardId: int("card_id")
+      .notNull()
+      .references(() => clubCards.id, { onDelete: "cascade" }),
+    locationId: int("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    snapshot: json("snapshot").$type<ClubRewardSnapshot>().notNull(),
+    unlockedAt: datetime("unlocked_at").notNull(),
+    expiresAt: datetime("expires_at"),
+    redeemedAt: datetime("redeemed_at"),
+    redeemedByWaiterId: int("redeemed_by_waiter_id"),
+    // Anulada desde el panel (el sello que la desbloqueó se anuló).
+    voidedAt: datetime("voided_at"),
+  },
+  (table) => [
+    index("club_rewards_card_idx").on(table.cardId),
+    index("club_rewards_location_idx").on(table.locationId, table.unlockedAt),
+  ]
+);
+
+export const clubEventKinds = ["stamp", "redeem"] as const;
+export type ClubEventKind = (typeof clubEventKinds)[number];
+
+export const clubDevices = mysqlTable(
+  "club_devices",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    locationId: int("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    lastUsedAt: datetime("last_used_at"),
+    revokedAt: datetime("revoked_at"),
+  },
+  (table) => [
+    uniqueIndex("club_devices_token_uq").on(table.tokenHash),
+    index("club_devices_location_idx").on(table.locationId),
+  ]
+);
+
+export const clubEvents = mysqlTable(
+  "club_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    locationId: int("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    cardId: int("card_id")
+      .notNull()
+      .references(() => clubCards.id, { onDelete: "cascade" }),
+    kind: mysqlEnum("kind", clubEventKinds).notNull(),
+    // El sello que completó la tarjeta, o el canje: la recompensa en juego.
+    rewardId: int("reward_id"),
+    waiterId: int("waiter_id").references(() => waiters.id, { onDelete: "set null" }),
+    deviceId: int("device_id"),
+    // Identificador que manda la pantalla de caja: un doble toque o un
+    // reintento de red llegan con la misma clave y la base rechaza el segundo.
+    requestKey: varchar("request_key", { length: 64 }).notNull(),
+    createdAt: datetime("created_at").notNull(),
+    voidedAt: datetime("voided_at"),
+    voidedBy: varchar("voided_by", { length: 160 }),
+    voidReason: varchar("void_reason", { length: 200 }),
+  },
+  (table) => [
+    uniqueIndex("club_events_request_uq").on(table.requestKey),
+    index("club_events_location_idx").on(table.locationId, table.createdAt),
+    index("club_events_card_idx").on(table.cardId, table.createdAt),
+  ]
+);
+
+/**
+ * Cada vez que un administrador de TOQIA mira o cambia los datos de un socio.
+ * Sin clave foránea a propósito: si el socio borra su cuenta, el registro de
+ * quién lo consultó tiene que seguir existiendo.
+ */
+export const clubAdminAccess = mysqlTable(
+  "club_admin_access",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    adminUserId: varchar("admin_user_id", { length: 36 }).notNull(),
+    adminEmail: varchar("admin_email", { length: 255 }).notNull(),
+    memberId: int("member_id"),
+    action: varchar("action", { length: 40 }).notNull(),
+    reason: varchar("reason", { length: 300 }).notNull(),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("club_admin_access_created_idx").on(table.createdAt)]
+);

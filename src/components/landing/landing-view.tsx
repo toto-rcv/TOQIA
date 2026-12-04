@@ -2,7 +2,9 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   CalendarDays,
+  ChevronRight,
   Clock,
+  Gift,
   Globe,
   Info,
   Lock,
@@ -28,7 +30,9 @@ import {
 } from "@/lib/horarios";
 import { InstagramIcon, WhatsAppIcon } from "./brand-icons";
 import { AccesoConPanel, BotonCopiar, CabeceraDePanel } from "./panel-de-acceso";
+import { RastreoDeEventos } from "./rastreo-de-eventos";
 import { SelectorIdioma } from "./selector-idioma";
+import type { ScanEventKind } from "@/db/schema";
 
 // Los textos por defecto en castellano, para poder reconocerlos. Ver
 // `textoDelLocal` acá abajo.
@@ -97,6 +101,8 @@ function textoDelLocal(
 
 /** Un botón de la grilla de accesos rápidos. */
 type Acceso = {
+  /** Con qué nombre se registra en `scan_events` cuando lo tocan. */
+  evento: ScanEventKind;
   href: string | null;
   /** true = navegación dentro de Toqia (la carta propia). */
   interno: boolean;
@@ -138,12 +144,25 @@ export async function LandingView({
    * puede ver cómo queda su página en cada idioma.
    */
   volverA,
+  /**
+   * Registrar lo que toca el cliente. Solo en la página real (`/r/[code]`):
+   * en la vista previa del panel, lo que toque el dueño no es un cliente.
+   */
+  rastrear = false,
+  /**
+   * El Club de recompensas del local, si está encendido. Lo arma la página
+   * (`/r/[code]`) porque depende de la sesión del cliente; la vista previa del
+   * panel no lo pasa.
+   */
+  club,
 }: {
   landing: LandingData;
   token: string | null;
   code?: string;
   hasMenu?: boolean;
   volverA?: string;
+  rastrear?: boolean;
+  club?: TarjetaDelClub | null;
 }) {
   const [idioma, t, ta, th, tw] = await Promise.all([
     getLocale(),
@@ -208,8 +227,9 @@ export async function LandingView({
   // (carta), después lo de llegar y contactar, y al final lo opcional.
   // Un acceso sin dato cargado no se muestra: seis botones vivos se leen mejor
   // que siete con uno que no lleva a ninguna parte.
-  const accesos: Acceso[] = [
+  const accesos: Acceso[] = ([
     {
+      evento: "carta",
       href: menuHref,
       // El PDF abre en una pestaña nueva; la carta de Toqia navega dentro de
       // la misma página, así el botón "Volver" trae de vuelta a la reseña.
@@ -225,7 +245,7 @@ export async function LandingView({
       icon: (
         <MenuIcon
           name={landing.menuButtonIcon ?? "cubiertos"}
-          className="size-6 text-tq-ink"
+          className="size-[21px]"
         />
       ),
     },
@@ -233,52 +253,59 @@ export async function LandingView({
       // Horarios y Wi-Fi van pegados a la carta y antes que los contactos: son
       // lo que se pregunta estando adentro del local, y los demás accesos son
       // para irse a otro lado.
+      evento: "horarios",
       href: null,
       interno: false,
       title: ta("horarios"),
       sub: ta("horariosSub"),
-      icon: <Clock className="size-6 text-tq-ink" aria-hidden />,
+      icon: <Clock className="size-[21px]" aria-hidden />,
       panel: panelDeHorarios,
     },
     {
+      evento: "wifi",
       href: null,
       interno: false,
       title: ta("wifi"),
       sub: ta("wifiSub"),
-      icon: <Wifi className="size-6 text-tq-ink" aria-hidden />,
+      icon: <Wifi className="size-[21px]" aria-hidden />,
       panel: panelDeWifi,
     },
     {
+      evento: "mapa",
       href: mapsUrlFor(landing.mapsUrl, landing.address),
       interno: false,
       title: ta("comoLlegar"),
       sub: ta("comoLlegarSub"),
-      icon: <MapPin className="size-6 text-tq-ink" aria-hidden />,
+      icon: <MapPin className="size-[21px]" aria-hidden />,
     },
     {
+      evento: "llamar",
       href: telUrl(landing.phone),
       interno: false,
       title: ta("llamar"),
       sub: ta("llamarSub"),
-      icon: <Phone className="size-6 text-tq-ink" aria-hidden />,
+      icon: <Phone className="size-[21px]" aria-hidden />,
     },
     {
+      evento: "whatsapp",
       href: whatsappUrl(landing.whatsappPhone),
       interno: false,
       title: ta("whatsapp"),
       sub: ta("whatsappSub"),
-      icon: <WhatsAppIcon className="size-6" />,
+      icon: <WhatsAppIcon className="size-[21px]" monocromo />,
     },
     {
+      evento: "instagram",
       href: safeUrl(landing.instagramUrl),
       interno: false,
       title: ta("instagram"),
       sub: ta("instagramSub"),
-      icon: <InstagramIcon className="size-6" />,
+      icon: <InstagramIcon className="size-[21px]" monocromo />,
     },
     {
       // Sin plataforma de reservas propia, va a WhatsApp con el mensaje ya
       // escrito. Es lo que hace un restaurante chico en la práctica.
+      evento: "reservar",
       href: reservationUrlFor(
         landing.reservationUrl,
         landing.whatsappPhone,
@@ -287,16 +314,19 @@ export async function LandingView({
       interno: false,
       title: ta("reservar"),
       sub: ta("reservarSub"),
-      icon: <CalendarDays className="size-6 text-tq-ink" aria-hidden />,
+      icon: <CalendarDays className="size-[21px]" aria-hidden />,
     },
     {
+      evento: "web",
       href: safeUrl(landing.websiteUrl),
       interno: false,
       title: ta("sitioWeb"),
       sub: ta("sitioWebSub"),
-      icon: <Globe className="size-6 text-tq-ink" aria-hidden />,
+      icon: <Globe className="size-[21px]" aria-hidden />,
     },
-  ].filter((acceso) => Boolean(acceso.href) || Boolean(acceso.panel));
+  ] satisfies Acceso[]).filter(
+    (acceso) => Boolean(acceso.href) || Boolean(acceso.panel)
+  );
 
   return (
     /* `lang` va acá y no en el <html> del layout raíz: ese layout lo comparten
@@ -304,6 +334,7 @@ export async function LandingView({
        home, que hoy se prerenderiza estática. El atributo más cercano es el
        que vale, y para un lector de pantalla esto es igual de correcto. */
     <main className="tq-page" lang={idioma}>
+      {rastrear ? <RastreoDeEventos token={token} /> : null}
       <div className="relative mx-auto w-full max-w-[460px]">
         {volverA ? (
           <div className="absolute right-4 top-4 z-10">
@@ -313,15 +344,24 @@ export async function LandingView({
 
         <LandingHeader landing={landing} nombre={nombre} />
 
-        {/* ── Tarjeta crema: todo el contenido útil ──────────────────────── */}
-        <div className="relative -mt-10 rounded-t-[28px] bg-tq-cream px-5 pb-8 pt-8">
+        {/* ── Fondo blanco roto: todo el contenido útil ──────────────────── */}
+        <div
+          className="tq-anim-up relative -mt-8 rounded-t-[28px] bg-tq-cream px-4 pb-9 pt-6"
+          style={{ animationDelay: "120ms" }}
+        >
           {/* Reseña */}
-          <section className="rounded-2xl bg-tq-cream-alt px-5 py-7 text-center">
-            <p className="mb-4 text-[12px] font-semibold uppercase tracking-[0.12em] text-tq-gold">
+          <section className="tq-card px-5 pb-6 pt-7 text-center">
+            <p
+              className="tq-anim-up text-[12px] font-semibold uppercase tracking-[0.14em] text-tq-ink-soft"
+              style={{ animationDelay: "240ms" }}
+            >
               {textoDelLocal(landing.welcomeKicker, mensajesEs.Landing.kicker, t("kicker"))}
             </p>
 
-            <h1 className="font-serif text-[26px] font-semibold leading-tight text-tq-ink">
+            <h1
+              className="tq-anim-up mt-3 text-balance text-[24px] font-semibold leading-[1.22] tracking-[-0.015em] text-tq-ink"
+              style={{ animationDelay: "300ms" }}
+            >
 {textoDelLocal(
                 landing.welcomeTitle,
                 mensajesEs.Landing.titulo,
@@ -331,7 +371,10 @@ export async function LandingView({
 
             {reviewUrl ? (
               <>
-                <p className="mt-4 text-[15px] text-tq-ink-soft">
+                <p
+                  className="tq-anim-up mt-3.5 text-[15.5px] leading-snug text-tq-ink-soft"
+                  style={{ animationDelay: "360ms" }}
+                >
                   {t("invitacion")}
                 </p>
 
@@ -342,58 +385,90 @@ export async function LandingView({
                   className="mt-4 flex items-center justify-center gap-2"
                 >
                   {[0, 1, 2, 3, 4].map((i) => (
-                    <Star key={i} className="size-7 fill-tq-gold text-tq-gold" />
+                    <Star
+                      key={i}
+                      className="tq-anim-star size-[30px] fill-tq-gold text-tq-gold"
+                      strokeWidth={1.2}
+                      style={{ animationDelay: `${460 + i * 80}ms` }}
+                    />
                   ))}
                 </div>
 
-                <div className="mt-6">
+                <div className="tq-anim-up mt-6" style={{ animationDelay: "760ms" }}>
                   <ReviewButton href={reviewUrl} token={token} label={t("boton")} />
                 </div>
 
-                <p className="mt-3 text-[12px] text-tq-muted">{t("aviso")}</p>
+                <p
+                  className="tq-anim-fade mt-3 text-[12.5px] leading-snug text-tq-muted"
+                  style={{ animationDelay: "900ms" }}
+                >
+                  {t("aviso")}
+                </p>
               </>
             ) : (
               <p className="mt-4 text-sm text-tq-muted">{t("sinEnlace")}</p>
             )}
           </section>
 
+          {club ? <TarjetaDelClubEnLanding club={club} /> : null}
+
           {/* Accesos rápidos */}
           {accesos.length > 0 ? (
             <>
-              <p className="tq-rule my-7">{t("descubrirMas")}</p>
+              <p
+                className="tq-rule tq-anim-fade mb-4 mt-8"
+                style={{ animationDelay: "950ms" }}
+              >
+                {t("descubrirMas")}
+              </p>
 
-              <nav className="grid grid-cols-3 gap-3">
-                {accesos.map(({ href, interno, title, sub, icon, panel }) =>
-                  panel ? (
+              <nav className="grid grid-cols-3 gap-2.5">
+                {accesos.map(({ evento, href, interno, title, sub, icon, panel }, i) => {
+                  const retraso = { animationDelay: `${1000 + i * 70}ms` };
+                  const contenido = (
+                    <>
+                      <span className="tq-tile-icon">{icon}</span>
+                      <span className="tq-tile-title">{title}</span>
+                      <span className="tq-tile-sub">{sub}</span>
+                    </>
+                  );
+
+                  return panel ? (
                     <AccesoConPanel
-                      key={title}
+                      key={evento}
                       titulo={title}
                       sub={sub}
                       icono={icon}
                       cerrar={t("cerrar")}
+                      evento={evento}
+                      style={retraso}
                     >
                       {panel}
                     </AccesoConPanel>
                   ) : interno ? (
-                    <Link key={title} href={href!} className="tq-tile">
-                      {icon}
-                      <span className="tq-tile-title">{title}</span>
-                      <span className="tq-tile-sub">{sub}</span>
+                    <Link
+                      key={evento}
+                      href={href!}
+                      className="tq-tile tq-anim-up"
+                      style={retraso}
+                      data-evento={evento}
+                    >
+                      {contenido}
                     </Link>
                   ) : (
                     <a
-                      key={title}
+                      key={evento}
                       href={href!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="tq-tile"
+                      className="tq-tile tq-anim-up"
+                      style={retraso}
+                      data-evento={evento}
                     >
-                      {icon}
-                      <span className="tq-tile-title">{title}</span>
-                      <span className="tq-tile-sub">{sub}</span>
+                      {contenido}
                     </a>
-                  )
-                )}
+                  );
+                })}
               </nav>
             </>
           ) : null}
@@ -416,6 +491,62 @@ export async function LandingView({
         </div>
       </div>
     </main>
+  );
+}
+
+/* ── Club de recompensas ──────────────────────────────────────────────────── */
+
+export type TarjetaDelClub = {
+  href: string;
+  kicker: string;
+  titular: string;
+  regla: string;
+  boton: string;
+  requeridos: number;
+  /** Sellos del cliente si ya es socio de este local; null si no lo es. */
+  hechos: number | null;
+  /** "Te faltan 4 sellos" o "Tu recompensa está lista", si es socio. */
+  progreso: string | null;
+};
+
+/**
+ * La tarjeta destacada del Club, debajo de la reseña. Es la segunda acción más
+ * valiosa para el local, por eso no es un acceso más de la grilla. Sincrónica,
+ * con los textos ya traducidos: ver la nota de `PanelDeHorarios`.
+ */
+function TarjetaDelClubEnLanding({ club }: { club: TarjetaDelClub }) {
+  const hechos = club.hechos ?? 0;
+  return (
+    <Link
+      href={club.href}
+      data-evento="club"
+      className="tq-card tq-anim-up mt-4 block border-tq-blue/40 p-4 transition-transform active:scale-[0.99]"
+      style={{ animationDelay: "880ms" }}
+    >
+      <div className="flex items-center gap-3.5">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-tq-blue-wash text-tq-blue">
+          <Gift className="size-6" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-tq-gold-dim">{club.kicker}</p>
+          <p className="mt-0.5 text-[17px] font-semibold leading-snug text-tq-ink">{club.titular}</p>
+          <p className="mt-0.5 text-[13px] text-tq-muted">{club.progreso ?? club.regla}</p>
+        </div>
+      </div>
+      <div
+        aria-hidden
+        className="mt-3.5 grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${club.requeridos}, minmax(0, 1fr))` }}
+      >
+        {Array.from({ length: club.requeridos }, (_, i) => (
+          <span key={i} className={i < hechos ? "h-2 rounded-full bg-tq-blue" : "h-2 rounded-full bg-tq-cream-border"} />
+        ))}
+      </div>
+      <span className="mt-3.5 flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-tq-blue text-[14.5px] font-semibold text-tq-blue">
+        {club.boton}
+        <ChevronRight className="size-4" aria-hidden />
+      </span>
+    </Link>
   );
 }
 
@@ -443,7 +574,7 @@ function PanelDeHorarios({
   return (
     <>
       <CabeceraDePanel
-        icono={<Clock className="size-8 text-tq-ink" aria-hidden />}
+        icono={<Clock className="size-7 text-tq-blue" aria-hidden />}
         titulo={titulo}
         sub={sub}
       />
@@ -462,10 +593,10 @@ function PanelDeHorarios({
                   {bloque.icon ? (
                     <MenuIcon
                       name={bloque.icon}
-                      className="size-[22px] shrink-0 text-tq-ink"
+                      className="size-[22px] shrink-0 text-tq-blue"
                     />
                   ) : null}
-                  <h3 className="font-serif text-[17px] font-semibold text-tq-ink">
+                  <h3 className="text-[16.5px] font-semibold text-tq-ink">
                     {bloque.title}
                   </h3>
                 </div>
@@ -530,7 +661,7 @@ function PanelDeWifi({
   return (
     <>
       <CabeceraDePanel
-        icono={<Wifi className="size-8 text-tq-ink" aria-hidden />}
+        icono={<Wifi className="size-7 text-tq-blue" aria-hidden />}
         titulo={textos.titulo}
         sub={textos.sub}
       />
@@ -652,7 +783,13 @@ function Cierre({
   );
 
   return (
-    <section className="relative mt-7 overflow-hidden rounded-2xl bg-tq-black">
+    <section
+      className={
+        "tq-anim-up relative mt-7 overflow-hidden rounded-[22px] " +
+        (landing.closingImageUrl ? "bg-tq-black" : "tq-card")
+      }
+      style={{ animationDelay: "1500ms" }}
+    >
       {landing.closingImageUrl ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -670,7 +807,7 @@ function Cierre({
         </>
       ) : null}
 
-      <div className="relative flex min-h-[160px] flex-col items-center justify-center px-7 py-9 text-center">
+      <div className="relative flex min-h-[150px] flex-col items-center justify-center px-7 py-8 text-center">
         {/* Ornamento: la estrella entre dos filetes dorados. Es el mismo
             recurso que el separador "Descubrí más", así el dorado se lee como
             un sistema y no como un adorno suelto. */}
@@ -680,7 +817,12 @@ function Cierre({
           <span className="h-px flex-1 bg-gradient-to-l from-transparent to-tq-gold/70" />
         </div>
 
-        <p className="mt-4 text-balance font-serif text-[20px] leading-snug text-tq-text">
+        <p
+          className={
+            "mt-4 text-balance text-[19px] font-medium leading-snug " +
+            (landing.closingImageUrl ? "text-white" : "text-tq-ink")
+          }
+        >
           {mensaje}
         </p>
       </div>
@@ -719,28 +861,35 @@ export function LandingHeader({
 
       <div className="relative flex flex-col items-center">
         {landing.logoUrl ? (
-          <div className="mb-5 flex size-[132px] items-center justify-center rounded-full border border-tq-gold/70 bg-black/55 p-4">
-            {/* Logo remoto y distinto por local: un <img> plano evita tener que
-                declarar cada dominio en la configuración de next/image. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={landing.logoUrl}
-              alt={nombre}
-              className="max-h-full max-w-full object-contain"
-            />
-          </div>
+          // Logo remoto y distinto por local: un <img> plano evita tener que
+          // declarar cada dominio en la configuración de next/image.
+          // Sin marco: el logo va suelto sobre la portada, a su proporción
+          // natural. `drop-shadow` sigue la silueta (también en PNG con
+          // transparencia) para despegarlo de la foto.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={landing.logoUrl}
+            alt={nombre}
+            className="tq-anim-logo mb-5 h-[148px] w-auto max-w-[240px] object-contain drop-shadow-[0_14px_28px_rgba(0,0,0,0.55)]"
+          />
         ) : (
-          <div className="mb-5 flex size-[132px] items-center justify-center rounded-full border border-tq-gold/70 bg-black/55 font-serif text-4xl text-tq-gold-soft">
+          <div className="tq-anim-logo mb-5 flex size-[124px] items-center justify-center rounded-full border-2 border-white/85 bg-black/45 text-[42px] font-semibold text-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.7)] backdrop-blur-sm">
             {nombre.charAt(0).toUpperCase()}
           </div>
         )}
 
-        <h2 className="font-serif text-[30px] uppercase leading-none tracking-[0.06em] text-white">
+        <h2
+          className="tq-anim-up text-balance text-[28px] font-semibold uppercase leading-[1.05] tracking-[0.07em] text-white"
+          style={{ animationDelay: "120ms" }}
+        >
           {nombre}
         </h2>
 
         {landing.tagline ? (
-          <p className="mt-3 text-[12px] uppercase tracking-[0.28em] text-tq-gold-soft">
+          <p
+            className="tq-anim-up mt-3 text-[12.5px] font-medium uppercase tracking-[0.22em] text-white/85"
+            style={{ animationDelay: "200ms" }}
+          >
             {landing.tagline}
           </p>
         ) : null}

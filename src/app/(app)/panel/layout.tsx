@@ -34,6 +34,7 @@ export default async function PanelLayout({
     { href: "/panel/carta", label: t("catalogo"), icon: "carta" },
     { href: "/panel/escaneos", label: t("escaneos"), icon: "escaneos" },
     { href: "/panel/camareros", label: t("empleados"), icon: "camareros" },
+    { href: "/panel/club", label: t("club"), icon: "club" },
     { href: "/panel/configuracion", label: t("pagina"), icon: "pagina" },
   ];
 

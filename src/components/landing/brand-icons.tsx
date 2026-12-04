@@ -12,14 +12,22 @@
  * marca de ambas permiten.
  */
 
-type Props = { className?: string };
+type Props = {
+  className?: string;
+  /**
+   * En el color del texto (`currentColor`) en vez del de la marca. Es como se
+   * ven en la grilla de accesos, donde todos los íconos van en el azul de la
+   * página: un verde y un degradado sueltos rompían el conjunto.
+   */
+  monocromo?: boolean;
+};
 
-export function WhatsAppIcon({ className }: Props) {
+export function WhatsAppIcon({ className, monocromo = false }: Props) {
   return (
     <svg
       viewBox="0 0 24 24"
       className={className}
-      fill="#25D366"
+      fill={monocromo ? "currentColor" : "#25D366"}
       aria-hidden
       focusable="false"
     >
@@ -29,7 +37,8 @@ export function WhatsAppIcon({ className }: Props) {
   );
 }
 
-export function InstagramIcon({ className }: Props) {
+export function InstagramIcon({ className, monocromo = false }: Props) {
+  const relleno = monocromo ? "currentColor" : "url(#tq-ig)";
   return (
     <svg
       viewBox="0 0 24 24"
@@ -49,14 +58,14 @@ export function InstagramIcon({ className }: Props) {
         </radialGradient>
       </defs>
       <path
-        fill="url(#tq-ig)"
+        fill={relleno}
         d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.26.07 1.64.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.26.06-1.64.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41a3.83 3.83 0 0 1-1.38-.9c-.42-.42-.68-.82-.9-1.38-.16-.42-.36-1.06-.41-2.23C2.17 15.58 2.16 15.2 2.16 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.17 8.8 2.16 12 2.16zM12 0C8.74 0 8.33.01 7.05.07 5.78.13 4.9.33 4.14.63c-.79.3-1.46.72-2.13 1.38A5.9 5.9 0 0 0 .63 4.14c-.3.76-.5 1.64-.56 2.91C.01 8.33 0 8.74 0 12s.01 3.67.07 4.95c.06 1.27.26 2.15.56 2.91.3.79.72 1.46 1.38 2.13a5.9 5.9 0 0 0 2.13 1.38c.76.3 1.64.5 2.91.56C8.33 23.99 8.74 24 12 24s3.67-.01 4.95-.07c1.27-.06 2.15-.26 2.91-.56a5.9 5.9 0 0 0 2.13-1.38 5.9 5.9 0 0 0 1.38-2.13c.3-.76.5-1.64.56-2.91.06-1.28.07-1.69.07-4.95s-.01-3.67-.07-4.95c-.06-1.27-.26-2.15-.56-2.91a5.9 5.9 0 0 0-1.38-2.13A5.9 5.9 0 0 0 19.86.63c-.76-.3-1.64-.5-2.91-.56C15.67.01 15.26 0 12 0z"
       />
       <path
-        fill="url(#tq-ig)"
+        fill={relleno}
         d="M12 5.84a6.16 6.16 0 1 0 0 12.32 6.16 6.16 0 0 0 0-12.32zm0 10.16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"
       />
-      <circle fill="url(#tq-ig)" cx="18.41" cy="5.59" r="1.44" />
+      <circle fill={relleno} cx="18.41" cy="5.59" r="1.44" />
     </svg>
   );
 }

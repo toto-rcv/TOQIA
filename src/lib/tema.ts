@@ -6,8 +6,9 @@
  * landing y la carta, que usan los mismos tokens `ex-*` y tienen que quedarse
  * claros, así que la clase `dark` de <html> se pone solo en esas rutas.
  *
- * La elección se guarda en localStorage. Sin elección guardada, manda la
- * preferencia del sistema.
+ * El oscuro es el tema por defecto: quien nunca tocó el botón sol/luna ve el
+ * panel en oscuro, sin importar la preferencia de su sistema. La elección, si
+ * la hay, se guarda en localStorage y se respeta.
  */
 
 export const CLAVE_TEMA = "toqia-tema";
@@ -23,17 +24,17 @@ export const RUTAS_PANEL = /^\/(admin|panel|distribuidor|empresa)(\/|$)/;
  * texto porque se inyecta tal cual en el HTML; cualquier error se ignora para
  * no romper la página por un localStorage bloqueado.
  */
-export const SCRIPT_TEMA = `(function(){try{if(!${RUTAS_PANEL}.test(location.pathname))return;var t=localStorage.getItem("${CLAVE_TEMA}");if(t==="oscuro"||(t!=="claro"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})()`;
+export const SCRIPT_TEMA = `(function(){try{if(!${RUTAS_PANEL}.test(location.pathname))return;var t=localStorage.getItem("${CLAVE_TEMA}");if(t!=="claro")document.documentElement.classList.add("dark")}catch(e){document.documentElement.classList.add("dark")}})()`;
 
-/** El tema que corresponde hoy: el guardado o, si no hay, el del sistema. */
+/** El tema que corresponde hoy: el guardado o, si no hay, el oscuro. */
 export function temaPreferido(): Tema {
   try {
     const guardado = localStorage.getItem(CLAVE_TEMA);
     if (guardado === "oscuro" || guardado === "claro") return guardado;
   } catch {
-    // localStorage bloqueado (navegación privada estricta): sigue el sistema.
+    // localStorage bloqueado (navegación privada estricta): el de por defecto.
   }
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
+  return "oscuro";
 }
 
 export function guardarTema(tema: Tema) {

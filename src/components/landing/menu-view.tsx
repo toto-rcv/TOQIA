@@ -2,154 +2,196 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowLeft } from "lucide-react";
 
+import { ALERGENOS, alergenosGuardados, type Alergeno } from "@/lib/alergenos";
 import type { MenuCategoryRow, MenuItemRow } from "@/db/queries/menu";
+import { AbrirPlato, CartaInteractiva, type PlatoDetalle } from "./carta-detalle";
+import { CartaPestanas } from "./carta-pestanas";
 import { MenuIcon } from "./menu-icons";
 import type { LandingData } from "./landing-view";
+import { formatNumber, Precio, type ColoresDePrecio } from "./precio";
+import { RastreoDeEventos } from "./rastreo-de-eventos";
 import { SelectorIdioma } from "./selector-idioma";
+
+export type { ColoresDePrecio } from "./precio";
 
 /**
  * La carta del local, tal como la ve el cliente.
  *
- * Es una carta de pizarra: fondo casi negro, títulos y precios en champagne,
- * y nada de cajas. Cada plato es una fila separada de la siguiente por un
- * filete fino — el mismo recurso que usa una carta impresa para que el ojo
- * salte del nombre al precio sin perderse.
+ * De arriba abajo:
  *
- * Jerarquía, de más a menos peso visual:
- *   categoría (champagne, condensada) → nombre del plato → precio → descripción
+ *  1. **Cabecera compacta**: la imagen del local de fondo (opcional), que se
+ *     desvanece hacia el fondo de la página, con el logo y, en las esquinas,
+ *     la flecha de volver y el selector de idioma. No repite el nombre ni la
+ *     frase: el logo ya dice quién es.
+ *  2. **Pestañas de categorías**, pegadas arriba al hacer scroll y deslizables
+ *     en horizontal. Tocar una lleva a su sección.
+ *  3. **Una sección por categoría**: título y, debajo, una tarjeta con los
+ *     platos — foto a la izquierda, nombre en negrita, descripción y el precio
+ *     a la derecha. Tocar un plato abre su detalle (ver `carta-detalle.tsx`).
  *
- * Una sola columna que se ensancha con la pantalla:
+ * La lista es un componente de servidor. Lo único que viaja como JavaScript al
+ * celular son las pestañas, el detalle de plato y el registro de eventos.
  *
- *  - **Celular**: cabecera con el nombre, la foto y las categorías debajo.
- *  - **Escritorio (≥1024px)**: la foto pasa a ser un hero a todo el ancho de
- *    la ventana, y los platos se acomodan de a dos por fila.
- *
- * No hay estado ni eventos: es un componente de servidor, así que la página
- * no le manda JavaScript de la carta al celular del cliente.
+ * Los colores del precio los elige el local (ver `lib/color.ts`): llegan ya
+ * validados como `#RRGGBB` y se aplican con `style`, nunca armando CSS con
+ * texto. Sin color elegido el precio conserva el de siempre.
  */
 export async function MenuView({
   landing,
   categories,
   currency,
+  colores,
+  platoInicial = null,
   backHref,
   /** A dónde vuelve el selector de idioma. Sin esto no se dibuja. */
   volverA,
+  /** Registrar los cambios de idioma de la carta real (no en la vista previa). */
+  rastrear = false,
 }: {
   landing: LandingData;
   categories: MenuCategoryRow[];
   currency: string;
+  /** Colores ya validados (`#RRGGBB`) o `undefined` para el de siempre. */
+  colores?: ColoresDePrecio;
+  /** Id del plato cuyo detalle viene abierto por la URL (`?plato=`). */
+  platoInicial?: number | null;
   /** A dónde vuelve el botón de atrás: siempre la página de esa pulsera. */
   backHref: string;
   volverA?: string;
+  rastrear?: boolean;
 }) {
-  const [idioma, t] = await Promise.all([getLocale(), getTranslations("Carta")]);
+  const [idioma, t, tAlergenos] = await Promise.all([
+    getLocale(),
+    getTranslations("Carta"),
+    getTranslations("Alergenos"),
+  ]);
 
   const nombre = landing.displayName?.trim() || landing.name;
 
   // Una categoría sin platos visibles no aporta nada y deja un título huérfano.
   const conPlatos = categories.filter((categoria) => categoria.items.length > 0);
 
+  // Lo que necesita el detalle de cada plato, ya formateado en el idioma del
+  // visitante: el navegador no vuelve a calcular nada.
+  const platos: PlatoDetalle[] = conPlatos.flatMap((categoria) =>
+    categoria.items.map((plato) => ({
+      id: plato.id,
+      categoryId: categoria.id,
+      categoriaNombre: categoria.name,
+      categoriaIcon: categoria.icon,
+      name: plato.name,
+      description: plato.description,
+      precio: plato.price ? formatNumber(plato.price, idioma) : null,
+      imageUrl: plato.imageUrl,
+      available: plato.available,
+      // Solo códigos de la lista cerrada, en su orden.
+      allergens: alergenosGuardados(plato.allergens),
+    }))
+  );
+
+  // El id de la URL solo vale si es de un plato que esta carta muestra.
+  const inicial =
+    platoInicial !== null && platos.some((plato) => plato.id === platoInicial)
+      ? platoInicial
+      : null;
+
   return (
-    <main className="tq-menu-page tq-menu" lang={idioma}>
-      {/* El hero va fuera del contenedor centrado para poder ocupar todo el
-          ancho de la ventana, de borde a borde. */}
-      <Hero
-        landing={landing}
+    <main className="tq-menu-page" lang={idioma}>
+      {rastrear ? <RastreoDeEventos token={null} /> : null}
+
+      <CartaInteractiva
+        platos={platos}
+        platoInicial={inicial}
+        currency={currency}
+        colores={colores}
+        fotoCabecera={landing.menuHeaderImageUrl}
+        logoUrl={landing.logoUrl}
         nombre={nombre}
-        backHref={backHref}
-        volver={t("volver")}
-        volverA={volverA}
-      />
-
-      {/* ── Cabecera (celular) ─────────────────────────────────────────
-          Va con su propio padding, fuera del contenedor de la carta: la foto
-          de abajo tiene que llegar a los bordes de la pantalla y no podía
-          compartir el `px-8`. */}
-      <header className="mx-auto w-full max-w-[560px] px-8 py-2 md:max-w-[680px] lg:hidden">
-        {/* Dos filas y no una: los controles arriba, el nombre abajo con todo
-            el ancho para él. Con la flecha a la izquierda y tres banderas a la
-            derecha en la misma línea, al nombre le quedaban 150px y un local
-            con nombre largo entraba cortado y descentrado. */}
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            href={backHref}
-            aria-label={t("volver")}
-            className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full
-                       text-tq-night-ink transition-colors active:bg-tq-night-raised"
-          >
-            <ArrowLeft className="size-5" aria-hidden />
-          </Link>
-
-          {volverA ? <SelectorIdioma volverA={volverA} tono="carta" /> : null}
-        </div>
-
-        {/* A 20px un nombre largo ya no entra en una línea. Antes que cortarlo
-            con puntos suspensivos —el nombre del local es lo último que se
-            recorta— pasa a dos líneas. */}
-        <h1 className="tq-display mt-1 text-balance text-center text-[20px] uppercase leading-tight tracking-[0.03em] text-tq-night-ink">
-          {nombre}
-        </h1>
-      </header>
-
-      {/* ── Imagen de cabecera ───────────────────────────────────────────
-          Solo en celular: en escritorio la misma foto es el hero de arriba y
-          repetirla sería mostrarla dos veces. De borde a borde, sin esquinas
-          redondeadas; el tope de alto evita que en una tablet la foto se coma
-          la pantalla entera antes de que se vea un solo plato. */}
-      {landing.menuHeaderImageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={landing.menuHeaderImageUrl}
-          alt=""
-          className="aspect-[16/9] max-h-[46vh] w-full object-cover lg:hidden"
+        // Sin `volverA`, el selector vuelve a la URL en la que está: así,
+        // cambiar de idioma con un detalle abierto no lo cierra.
+        selectorIdioma={volverA ? <SelectorIdioma tono="carta" /> : undefined}
+        textos={{
+          volverALaCarta: t("volverALaCarta"),
+          tambienTeGusta: t("tambienTeGusta"),
+          verTodaLaCarta: t("verTodaLaCarta"),
+          noDisponible: t("noDisponible"),
+          alergenos: t("alergenos"),
+          nombres: Object.fromEntries(
+            ALERGENOS.map((codigo) => [codigo, tAlergenos(codigo)])
+          ) as Record<Alergeno, string>,
+        }}
+      >
+        <Cabecera
+          landing={landing}
+          nombre={nombre}
+          backHref={backHref}
+          volver={t("volver")}
+          volverA={volverA}
         />
-      ) : null}
 
-      {/* Una sola columna, que se ensancha con la pantalla. El tope de 920px
-          en escritorio no es capricho: más ancho que eso, cada plato queda tan
-          estirado que el ojo pierde de vista el precio al llegar al nombre. */}
-      <div className="mx-auto w-full max-w-[560px] px-8 pb-12 pt-5 md:max-w-[680px] lg:max-w-[920px] lg:pb-16 lg:pt-9">
-        {/* ── Categorías y platos ──────────────────────────────────────── */}
-        {conPlatos.length === 0 ? (
-          <p className="py-16 text-center text-[14px] font-medium text-tq-night-muted">
-            {t("vacia")}
+        {/* Con una sola categoría las pestañas no sirven de nada. */}
+        {conPlatos.length > 1 ? (
+          <CartaPestanas
+            etiqueta={t("categorias")}
+            categorias={conPlatos.map((categoria) => ({
+              id: categoria.id,
+              nombre: categoria.name,
+            }))}
+          />
+        ) : null}
+
+        <div className="mx-auto w-full max-w-[760px] px-4 pb-12 pt-5 lg:pb-16">
+          {conPlatos.length === 0 ? (
+            <p className="py-16 text-center text-[14px] font-medium text-tq-night-muted">
+              {t("vacia")}
+            </p>
+          ) : (
+            <div className="space-y-7">
+              {conPlatos.map((categoria) => (
+                <Categoria
+                  key={categoria.id}
+                  categoria={categoria}
+                  currency={currency}
+                  colores={colores}
+                  idioma={idioma}
+                  textoNoDisponible={t("noDisponible")}
+                />
+              ))}
+            </div>
+          )}
+
+          <p className="mt-12 text-center text-[11px] font-semibold uppercase tracking-[0.16em] text-tq-night-muted">
+            Powered by <span className="text-tq-champagne">Toqia</span>
           </p>
-        ) : (
-          <div className="space-y-9">
-            {conPlatos.map((categoria) => (
-              <Categoria
-                key={categoria.id}
-                categoria={categoria}
-                currency={currency}
-                idioma={idioma}
-                textoNoDisponible={t("noDisponible")}
-              />
-            ))}
-          </div>
-        )}
-
-        <p className="mt-12 text-center text-[11px] font-semibold uppercase tracking-[0.16em] text-tq-night-muted">
-          Powered by <span className="text-tq-champagne">Toqia</span>
-        </p>
-      </div>
+        </div>
+      </CartaInteractiva>
     </main>
   );
 }
 
-/* ── Hero (solo escritorio) ───────────────────────────────────────────────── */
+/* ── Cabecera ─────────────────────────────────────────────────────────────── */
 
 /**
- * La foto del local a todo el ancho, arriba de todo.
+ * La imagen del local de fondo, que se desvanece hacia el color de la página:
+ * una máscara de degradado (`mask-image`) la vuelve transparente de a poco
+ * hacia abajo, sin corte duro ni velo. Funciona con cualquier foto, y las
+ * pestañas de abajo quedan sobre el fondo limpio. Sin imagen no hay nada que
+ * desvanecer: queda una cabecera corta sobre el mismo fondo.
  *
- * El degradado de abajo termina en el mismo negro del fondo: la foto no corta
- * con una línea dura, se funde con la página. Y como esa franja inferior queda
- * casi opaca, el nombre encima se lee con cualquier foto, clara u oscura, sin
- * depender de la suerte.
+ * Como el fondo es claro, los controles (flecha y selector de idioma) son
+ * píldoras blancas que se leen sobre la foto y también sin ella.
  *
- * Si el local no cargó imagen no se inventa un bloque de color vacío: queda
- * una cabecera simple con el nombre, que es lo único que hacía falta.
+ * El logo va en una tarjeta blanca semitransparente: los logos se dibujan
+ * pensando en fondo claro y así se leen con cualquier foto detrás. No se
+ * repite el nombre del local en texto (el `<h1>` queda solo para lectores de
+ * pantalla). Un local sin logo no queda con la cabecera vacía: en su lugar va
+ * el nombre, en la misma tarjeta.
+ *
+ * El recorte (`overflow-hidden`) va solo en la capa de la imagen: el
+ * desplegable de idiomas nace acá dentro y se abre más abajo del borde. Por lo
+ * mismo la cabecera va por encima de las pestañas fijas (z-40 contra z-30).
  */
-function Hero({
+function Cabecera({
   landing,
   nombre,
   backHref,
@@ -165,89 +207,55 @@ function Hero({
 }) {
   const foto = landing.menuHeaderImageUrl;
 
-  if (!foto) {
-    return (
-      <div className="mx-auto hidden w-full max-w-[1140px] px-8 pt-9 lg:block">
-        <div className="flex items-center justify-between gap-4">
-          <BotonVolver backHref={backHref} texto={volver} />
-          {volverA ? <SelectorIdioma volverA={volverA} tono="carta" /> : null}
-        </div>
-        <h1 className="tq-display mt-5 text-[38px] uppercase leading-none tracking-[0.04em] text-tq-night-ink">
-          {nombre}
-        </h1>
-        {landing.tagline ? (
-          <p className="mt-2.5 text-[15px] font-medium text-tq-night-soft">
-            {landing.tagline}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
-
   return (
-    /* El recorte va en la caja de la foto, no acá.
-       Cuando `overflow-hidden` estaba en este contenedor, se llevaba puesto al
-       desplegable de idiomas: el menú nace dentro del hero y se despliega más
-       abajo que su borde, así que los últimos idiomas quedaban cortados y sin
-       poder tocarse. Solo la foto y su velo necesitan recorte. */
-    <div className="relative hidden w-full lg:block lg:h-[min(42vh,420px)] lg:min-h-[320px]">
-      <div aria-hidden className="absolute inset-0 overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={foto}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+    <header className="relative z-40">
+      {foto ? (
+        <div
+          aria-hidden
+          className="absolute inset-0 overflow-hidden [-webkit-mask-image:linear-gradient(to_bottom,#000_40%,transparent_100%)] [mask-image:linear-gradient(to_bottom,#000_40%,transparent_100%)]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        </div>
+      ) : null}
 
-        {/* Velo: transparente arriba, negro sólido abajo. */}
-        <div className="absolute inset-0 bg-gradient-to-t from-tq-night from-[6%] via-tq-night/45 via-52% to-transparent" />
-      </div>
+      <div
+        className={
+          "relative mx-auto flex w-full max-w-[760px] flex-col px-4 pb-5 pt-4 " +
+          (foto ? "min-h-[260px] md:min-h-[300px]" : "min-h-[150px]")
+        }
+      >
+        <div className="flex items-start justify-between gap-3">
+          <Link
+            href={backHref}
+            aria-label={volver}
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-white/90 text-tq-night-ink shadow-[0_2px_10px_rgba(20,24,33,0.22)] transition-colors hover:bg-white"
+          >
+            <ArrowLeft className="size-5" aria-hidden />
+          </Link>
 
-      <div className="relative mx-auto flex h-full max-w-[1140px] flex-col justify-between px-8 pb-8 pt-7">
-        <div className="flex items-start justify-between gap-4">
-          <BotonVolver backHref={backHref} texto={volver} sobreFoto />
           {volverA ? <SelectorIdioma volverA={volverA} tono="carta" /> : null}
         </div>
 
-        <div>
-          <h1 className="tq-display text-[38px] uppercase leading-none tracking-[0.04em] text-tq-night-ink">
-            {nombre}
-          </h1>
-          {landing.tagline ? (
-            <p className="mt-2.5 text-[15px] font-semibold text-tq-night-soft">
-              {landing.tagline}
-            </p>
-          ) : null}
+        <div className="mt-auto flex justify-center pt-5">
+          {landing.logoUrl ? (
+            <>
+              <h1 className="sr-only">{nombre}</h1>
+              <span className="rounded-[22px] bg-white/90 p-3 shadow-[0_14px_30px_-14px_rgba(20,24,33,0.45)]">
+                {/* Logo remoto y distinto por local: un <img> plano evita tener
+                    que declarar cada dominio en la configuración de next/image. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={landing.logoUrl} alt="" className="max-h-[72px] max-w-[220px] object-contain" />
+              </span>
+            </>
+          ) : (
+            <h1 className="max-w-full text-balance rounded-[22px] bg-white/90 px-5 py-3 text-center text-[20px] font-semibold uppercase leading-tight tracking-[0.08em] text-tq-night-ink shadow-[0_14px_30px_-14px_rgba(20,24,33,0.45)] md:text-[24px]">
+              {nombre}
+            </h1>
+          )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function BotonVolver({
-  backHref,
-  texto,
-  sobreFoto = false,
-}: {
-  backHref: string;
-  texto: string;
-  sobreFoto?: boolean;
-}) {
-  return (
-    <Link
-      href={backHref}
-      className={
-        "inline-flex w-fit items-center gap-2 text-[13px] font-semibold transition-colors " +
-        (sobreFoto
-          ? // Píldora champagne: sobre una foto cualquiera, un texto suelto
-            // puede quedar ilegible.
-            "rounded-pill bg-tq-champagne px-4 py-2 text-tq-night shadow-sm hover:bg-tq-champagne-light"
-          : "text-tq-night-soft hover:text-tq-night-ink")
-      }
-    >
-      <ArrowLeft className="size-4" aria-hidden />
-      {texto}
-    </Link>
+    </header>
   );
 }
 
@@ -256,43 +264,40 @@ function BotonVolver({
 function Categoria({
   categoria,
   currency,
+  colores,
   idioma,
   textoNoDisponible,
 }: {
   categoria: MenuCategoryRow;
   currency: string;
+  colores?: ColoresDePrecio;
   idioma: string;
   textoNoDisponible: string;
 }) {
   return (
-    <section>
-      {/* Título suelto sobre el fondo, sin caja: el color y la tipografía
-          condensada ya lo separan de los platos. El ícono va antes del nombre
-          porque se reconoce de un vistazo, incluso antes de leer. */}
-      <div className="flex items-center gap-2.5">
-        <MenuIcon
-          name={categoria.icon}
-          className="size-[26px] shrink-0 text-tq-champagne lg:size-[28px]"
-        />
-        <h2 className="tq-cat-title">{categoria.name}</h2>
+    // El margen de arriba deja libre la barra de pestañas fija al saltar acá.
+    <section id={`cat-${categoria.id}`} className="scroll-mt-[68px]">
+      <div className="flex items-center gap-3 px-1">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-tq-blue-wash text-tq-blue">
+          <MenuIcon name={categoria.icon} className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="tq-cat-title">{categoria.name}</h2>
+          {categoria.description ? (
+            <p className="mt-0.5 text-[13px] leading-snug text-tq-night-soft">
+              {categoria.description}
+            </p>
+          ) : null}
+        </div>
       </div>
 
-      {categoria.description ? (
-        <p className="mt-1.5 text-[12.5px] font-medium text-tq-night-soft">
-          {categoria.description}
-        </p>
-      ) : null}
-
-      {/* Dos platos por fila en escritorio: con el ancho de la columna, uno
-          solo por fila deja media pantalla vacía a la derecha de cada plato.
-          `gap-x-10` separa las dos columnas lo suficiente para que no se lea
-          el precio de la izquierda como si fuera del plato de la derecha. */}
-      <ul className="mt-3.5 lg:grid lg:grid-cols-2 lg:gap-x-10">
+      <ul className="mt-3 divide-y divide-tq-night-line overflow-hidden rounded-[20px] border border-tq-cream-border bg-white shadow-[0_1px_2px_rgba(20,24,33,0.04),0_14px_30px_-24px_rgba(20,24,33,0.25)]">
         {categoria.items.map((plato) => (
           <li key={plato.id}>
             <Plato
               plato={plato}
               currency={currency}
+              colores={colores}
               idioma={idioma}
               textoNoDisponible={textoNoDisponible}
             />
@@ -305,30 +310,53 @@ function Categoria({
 
 /* ── Plato ────────────────────────────────────────────────────────────────── */
 
+/**
+ * Foto a la izquierda (si el plato la tiene), nombre y descripción en el
+ * centro, precio a la derecha. Sin foto no se dibuja un hueco: el texto ocupa
+ * el ancho y la tarjeta se lee igual. Toda la fila es el enlace que abre el
+ * detalle. Los alérgenos no salen acá: solo en el detalle.
+ */
 function Plato({
   plato,
   currency,
+  colores,
   idioma,
   textoNoDisponible,
 }: {
   plato: MenuItemRow;
   currency: string;
+  colores?: ColoresDePrecio;
   idioma: string;
   textoNoDisponible: string;
 }) {
   return (
-    <div className={"tq-dish " + (plato.available ? "" : "opacity-55")}>
+    <AbrirPlato
+      id={plato.id}
+      className={
+        "flex items-start gap-3.5 px-4 py-3.5 outline-none transition-colors hover:bg-tq-cream/50 focus-visible:bg-tq-blue-wash active:bg-tq-cream " +
+        (plato.available ? "" : "opacity-55")
+      }
+    >
+      {plato.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={plato.imageUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-[76px] shrink-0 rounded-[14px] bg-tq-cream object-cover"
+        />
+      ) : null}
+
       <div className="min-w-0 flex-1">
-        <h3 className={"tq-dish-name " + (plato.available ? "" : "line-through")}>
+        <h3 className={"tq-dish-name font-bold " + (plato.available ? "" : "line-through")}>
           {plato.name}
         </h3>
 
-        {plato.description ? (
-          <p className="tq-dish-desc">{plato.description}</p>
-        ) : null}
+        {plato.description ? <p className="tq-dish-desc">{plato.description}</p> : null}
 
         {!plato.available ? (
-          <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-tq-night-muted">
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-tq-night-muted">
             {textoNoDisponible}
           </p>
         ) : null}
@@ -337,38 +365,8 @@ function Plato({
       {/* Sin precio no se dibuja nada: mejor un renglón sin número que un
           hueco vacío que parece un error de carga. */}
       {plato.price ? (
-        <span className="tq-price">
-          {formatPrice(plato.price, currency, idioma)}
-        </span>
+        <Precio texto={formatNumber(plato.price, idioma)} currency={currency} colores={colores} />
       ) : null}
-    </div>
+    </AbrirPlato>
   );
-}
-
-/* ── Auxiliares ───────────────────────────────────────────────────────────── */
-
-/**
- * El precio llega como string desde MySQL (columna decimal) para no perder
- * centavos en el camino. Se le saca el ".00" cuando es redondo, que es como lo
- * escribe una carta de verdad.
- *
- * El separador decimal lo pone `Intl`, no nosotros: castellano e italiano
- * escriben 12,50 y el inglés 12.50. Antes estaba fijo en coma, lo que a un
- * turista inglés le mostraba un precio que en su cabeza no es el mismo número.
- *
- * `currency` es el símbolo que cargó el local ("€", "$"), no un código ISO, así
- * que no se puede usar `style: "currency"` — el formateo es del número y el
- * símbolo se pone aparte, después: "9,90 €" y no "€9,90", que es como se
- * escribe en la mayoría de las cartas europeas.
- */
-function formatPrice(price: string, currency: string, idioma: string): string {
-  const numero = Number(price);
-  if (!Number.isFinite(numero)) return `${price} ${currency}`;
-
-  const texto = new Intl.NumberFormat(idioma, {
-    minimumFractionDigits: Number.isInteger(numero) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(numero);
-
-  return `${texto} ${currency}`;
 }

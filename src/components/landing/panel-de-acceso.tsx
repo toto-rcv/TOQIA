@@ -26,6 +26,8 @@ export function AccesoConPanel({
   sub,
   icono,
   cerrar,
+  evento,
+  style,
   children,
 }: {
   titulo: string;
@@ -33,6 +35,10 @@ export function AccesoConPanel({
   icono: React.ReactNode;
   /** El texto del botón de cerrar, ya traducido. */
   cerrar: string;
+  /** Con qué nombre se registra al abrirlo (ver `RastreoDeEventos`). */
+  evento?: string;
+  /** El retraso de la animación de entrada, como el resto de la grilla. */
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   return (
@@ -40,15 +46,19 @@ export function AccesoConPanel({
       {/* Mismo `tq-tile` que los accesos que sí navegan: para el cliente son
           todos el mismo botón, y que uno abra una hoja en vez de irse a otro
           lado no es algo que tenga que anticipar por cómo se ve. */}
-      <DialogPrimitive.Trigger className="tq-tile">
-        {icono}
+      <DialogPrimitive.Trigger
+        className="tq-tile tq-anim-up"
+        style={style}
+        data-evento={evento}
+      >
+        <span className="tq-tile-icon">{icono}</span>
         <span className="tq-tile-title">{titulo}</span>
         <span className="tq-tile-sub">{sub}</span>
       </DialogPrimitive.Trigger>
 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
-          className="fixed inset-0 z-50 bg-tq-black/75 backdrop-blur-[2px]
+          className="fixed inset-0 z-50 bg-[rgba(15,17,22,0.42)] backdrop-blur-[2px]
                      data-[state=open]:animate-in data-[state=closed]:animate-out
                      data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0"
         />
@@ -59,8 +69,9 @@ export function AccesoConPanel({
                      pb-[max(1.75rem,env(safe-area-inset-bottom))]
                      data-[state=open]:animate-in data-[state=closed]:animate-out
                      data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0
-                     data-[state=open]:slide-in-from-bottom-6
-                     data-[state=closed]:slide-out-to-bottom-6"
+                     data-[state=open]:slide-in-from-bottom-10
+                     data-[state=closed]:slide-out-to-bottom-10
+                     data-[state=open]:duration-300 data-[state=closed]:duration-200"
         >
           {/* El tirador no hace nada: es la señal de que esto es una hoja que
               se baja, que es como se cierra sin buscar la cruz. Decorativo,
@@ -73,7 +84,7 @@ export function AccesoConPanel({
             aria-label={cerrar}
             className="absolute right-4 top-4 grid size-9 place-items-center rounded-full
                        text-tq-ink-soft transition-colors hover:bg-tq-cream-alt
-                       focus:outline-none focus-visible:ring-2 focus-visible:ring-tq-gold"
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-tq-blue"
           >
             <X className="size-5" aria-hidden />
           </DialogPrimitive.Close>
@@ -97,11 +108,11 @@ export function CabeceraDePanel({
 }) {
   return (
     <div className="px-6 pb-5 pt-4 text-center">
-      <div className="mx-auto grid size-[72px] place-items-center rounded-full bg-tq-cream-alt">
+      <div className="mx-auto grid size-[68px] place-items-center rounded-full bg-tq-blue-wash">
         {icono}
       </div>
 
-      <DialogPrimitive.Title className="mt-4 font-serif text-[25px] font-semibold leading-tight text-tq-ink">
+      <DialogPrimitive.Title className="mt-4 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-tq-ink">
         {titulo}
       </DialogPrimitive.Title>
 
@@ -164,9 +175,9 @@ export function BotonCopiar({
         type="button"
         onClick={copiar}
         className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl
-                   bg-tq-green px-5 text-[14px] font-semibold uppercase tracking-[0.06em]
+                   bg-tq-blue px-5 text-[15px] font-semibold
                    text-white transition-[transform,background-color] duration-150
-                   hover:bg-tq-green-dark active:scale-[0.985]"
+                   hover:bg-tq-blue-dark active:scale-[0.985]"
       >
         {listo ? (
           <Check className="size-[18px]" aria-hidden />
@@ -188,7 +199,7 @@ export function BotonCopiar({
                  transition-colors hover:bg-tq-cream hover:text-tq-ink"
     >
       {listo ? (
-        <Check className="size-[18px] text-tq-green" aria-hidden />
+        <Check className="size-[18px] text-tq-blue" aria-hidden />
       ) : (
         <Copy className="size-[18px]" aria-hidden />
       )}

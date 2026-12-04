@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { AccountFilter } from "@/components/admin/account-filter";
 import { PageHeader } from "@/components/admin/page-header";
 import { ScanFiltersBar } from "@/components/stats/scan-filters";
-import { ScansTable } from "@/components/stats/scans-table";
+import { InteraccionesLista } from "@/components/stats/interacciones-lista";
 import { listAccountOptions } from "@/db/queries/accounts";
 import { listBraceletOptions } from "@/db/queries/bracelets";
 import { listLocations } from "@/db/queries/locations";
@@ -75,10 +75,11 @@ export default async function AdminScansPage({
         exportPath="/admin/escaneos/export"
       />
 
-      <ScansTable
+      <InteraccionesLista
         paged={escaneos}
         basePath="/admin/escaneos"
         searchParams={params as Record<string, string | undefined>}
+        showLocation
         showAccount
         timeZone={timeZone}
       />

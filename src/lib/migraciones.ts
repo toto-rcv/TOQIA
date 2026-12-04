@@ -86,6 +86,8 @@ async function recorrer(
   await crearTablaDeArchivos(ctx);
   await crearTablaDeTraducciones(ctx);
   await agregarColumnas(ctx);
+  await crearTablaDeEventos(ctx);
+  await crearTablasDelClub(ctx);
   await configurarModoDeCarta(ctx);
   await habilitarStockDePulseras(ctx);
   await ensancharEnums(ctx);
@@ -391,6 +393,9 @@ async function agregarColumnas(ctx: Contexto) {
     ["locations", "closing_message", "varchar(200)"],
     ["locations", "closing_image_url", "text"],
     ["locations", "currency", "varchar(8) NOT NULL DEFAULT '€'"],
+    ["locations", "price_color", "varchar(7)"],
+    ["locations", "currency_color", "varchar(7)"],
+    ["menu_items", "allergens", "json"],
     ["locations", "menu_button_label", "varchar(40)"],
     ["locations", "menu_button_icon", "varchar(40)"],
     ["accounts", "business_type", "varchar(60)"],
@@ -399,6 +404,7 @@ async function agregarColumnas(ctx: Contexto) {
     ["locations", "wifi_ssid", "varchar(100)"],
     ["locations", "wifi_password", "varchar(100)"],
     ["locations", "wifi_note", "varchar(160)"],
+    ["scans", "locale", "varchar(5)"],
   ];
 
   for (const [tabla, columna, definicion] of nuevas) {
@@ -413,7 +419,243 @@ async function agregarColumnas(ctx: Contexto) {
   }
 }
 
+/* ── 2a. Qué hace el cliente después de abrir la página ───────────────────── */
+
+/**
+ * `scan_events`: un renglón por cada cosa que el cliente toca en la página
+ * (carta, Wi-Fi, horarios, cambio de idioma…). Va después de las columnas
+ * porque cuelga de `scans` con una foreign key en cascada.
+ */
+async function crearTablaDeEventos(ctx: Contexto) {
+  ctx.grupo = "Eventos de las interacciones";
+
+  if (await ctx.existeTabla("scan_events")) {
+    ctx.anotar("tabla scan_events", "ya-estaba");
+  } else {
+    await ctx.correr(
+      "tabla scan_events",
+      `CREATE TABLE \`scan_events\` (
+        \`id\` bigint AUTO_INCREMENT NOT NULL,
+        \`scan_id\` bigint NOT NULL,
+        \`kind\` varchar(16) NOT NULL,
+        \`detail\` varchar(16),
+        \`created_at\` datetime NOT NULL,
+        CONSTRAINT \`scan_events_id\` PRIMARY KEY(\`id\`),
+        CONSTRAINT \`scan_events_scan_id_scans_id_fk\` FOREIGN KEY (\`scan_id\`)
+          REFERENCES \`scans\`(\`id\`) ON DELETE CASCADE ON UPDATE NO ACTION
+      )`
+    );
+  }
+
+  if (await ctx.existeIndice("scan_events", "scan_events_scan_kind_idx")) {
+    ctx.anotar("índice scan_events_scan_kind_idx", "ya-estaba");
+  } else {
+    await ctx.correr(
+      "índice scan_events_scan_kind_idx",
+      "CREATE INDEX `scan_events_scan_kind_idx` ON `scan_events` (`scan_id`, `kind`)"
+    );
+  }
+}
+
 /* ── 2b. Qué carta muestra cada local ─────────────────────────────────────── */
+
+/* ── Club de recompensas ──────────────────────────────────────────────────── */
+
+const TABLAS_DEL_CLUB: Array<[string, string]> = [
+  [
+    "club_programs",
+    `CREATE TABLE \`club_programs\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`location_id\` int NOT NULL,
+      \`enabled\` boolean NOT NULL DEFAULT false,
+      \`stamps_required\` smallint NOT NULL DEFAULT 10,
+      \`min_purchase_cents\` int,
+      \`reward_type\` enum('percent','amount','item','experience') NOT NULL DEFAULT 'percent',
+      \`reward_value\` decimal(10,2),
+      \`reward_label\` varchar(160),
+      \`stamp_icon\` varchar(40),
+      \`reward_expiry_days\` smallint,
+      \`min_redeem_cents\` int,
+      \`max_discount_cents\` int,
+      \`terms\` varchar(300),
+      \`cooldown_minutes\` smallint NOT NULL DEFAULT 10,
+      \`daily_limit\` smallint,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`updated_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT \`club_programs_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_programs_location_uq\` UNIQUE(\`location_id\`),
+      CONSTRAINT \`club_programs_location_id_locations_id_fk\`
+        FOREIGN KEY (\`location_id\`) REFERENCES \`locations\`(\`id\`) ON DELETE cascade
+    )`,
+  ],
+  [
+    "club_members",
+    `CREATE TABLE \`club_members\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`email\` varchar(255) NOT NULL,
+      \`first_name\` varchar(60),
+      \`locale\` varchar(8),
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`last_seen_at\` datetime,
+      CONSTRAINT \`club_members_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_members_email_uq\` UNIQUE(\`email\`)
+    )`,
+  ],
+  [
+    "club_sessions",
+    `CREATE TABLE \`club_sessions\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`member_id\` int NOT NULL,
+      \`token_hash\` varchar(64) NOT NULL,
+      \`expires_at\` datetime NOT NULL,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT \`club_sessions_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_sessions_token_uq\` UNIQUE(\`token_hash\`),
+      INDEX \`club_sessions_member_idx\` (\`member_id\`),
+      CONSTRAINT \`club_sessions_member_id_club_members_id_fk\`
+        FOREIGN KEY (\`member_id\`) REFERENCES \`club_members\`(\`id\`) ON DELETE cascade
+    )`,
+  ],
+  [
+    "club_email_codes",
+    `CREATE TABLE \`club_email_codes\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`email\` varchar(255) NOT NULL,
+      \`purpose\` varchar(16) NOT NULL DEFAULT 'acceso',
+      \`member_id\` int,
+      \`code_hash\` varchar(64) NOT NULL,
+      \`attempts\` smallint NOT NULL DEFAULT 0,
+      \`expires_at\` datetime NOT NULL,
+      \`consumed_at\` datetime,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT \`club_email_codes_id\` PRIMARY KEY(\`id\`),
+      INDEX \`club_email_codes_email_idx\` (\`email\`, \`created_at\`)
+    )`,
+  ],
+  [
+    "club_cards",
+    `CREATE TABLE \`club_cards\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`member_id\` int NOT NULL,
+      \`location_id\` int NOT NULL,
+      \`alias\` varchar(8) NOT NULL,
+      \`stamps\` smallint NOT NULL DEFAULT 0,
+      \`last_stamp_at\` datetime,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT \`club_cards_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_cards_member_location_uq\` UNIQUE(\`member_id\`, \`location_id\`),
+      INDEX \`club_cards_location_idx\` (\`location_id\`),
+      CONSTRAINT \`club_cards_member_id_club_members_id_fk\`
+        FOREIGN KEY (\`member_id\`) REFERENCES \`club_members\`(\`id\`) ON DELETE cascade,
+      CONSTRAINT \`club_cards_location_id_locations_id_fk\`
+        FOREIGN KEY (\`location_id\`) REFERENCES \`locations\`(\`id\`) ON DELETE cascade
+    )`,
+  ],
+  [
+    "club_rewards",
+    `CREATE TABLE \`club_rewards\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`card_id\` int NOT NULL,
+      \`location_id\` int NOT NULL,
+      \`snapshot\` json NOT NULL,
+      \`unlocked_at\` datetime NOT NULL,
+      \`expires_at\` datetime,
+      \`redeemed_at\` datetime,
+      \`redeemed_by_waiter_id\` int,
+      \`voided_at\` datetime,
+      CONSTRAINT \`club_rewards_id\` PRIMARY KEY(\`id\`),
+      INDEX \`club_rewards_card_idx\` (\`card_id\`),
+      INDEX \`club_rewards_location_idx\` (\`location_id\`, \`unlocked_at\`),
+      CONSTRAINT \`club_rewards_card_id_club_cards_id_fk\`
+        FOREIGN KEY (\`card_id\`) REFERENCES \`club_cards\`(\`id\`) ON DELETE cascade,
+      CONSTRAINT \`club_rewards_location_id_locations_id_fk\`
+        FOREIGN KEY (\`location_id\`) REFERENCES \`locations\`(\`id\`) ON DELETE cascade
+    )`,
+  ],
+  [
+    "club_devices",
+    `CREATE TABLE \`club_devices\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`location_id\` int NOT NULL,
+      \`name\` varchar(80) NOT NULL,
+      \`token_hash\` varchar(64) NOT NULL,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`last_used_at\` datetime,
+      \`revoked_at\` datetime,
+      CONSTRAINT \`club_devices_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_devices_token_uq\` UNIQUE(\`token_hash\`),
+      INDEX \`club_devices_location_idx\` (\`location_id\`),
+      CONSTRAINT \`club_devices_location_id_locations_id_fk\`
+        FOREIGN KEY (\`location_id\`) REFERENCES \`locations\`(\`id\`) ON DELETE cascade
+    )`,
+  ],
+  [
+    "club_events",
+    `CREATE TABLE \`club_events\` (
+      \`id\` bigint AUTO_INCREMENT NOT NULL,
+      \`location_id\` int NOT NULL,
+      \`card_id\` int NOT NULL,
+      \`kind\` enum('stamp','redeem') NOT NULL,
+      \`reward_id\` int,
+      \`waiter_id\` int,
+      \`device_id\` int,
+      \`request_key\` varchar(64) NOT NULL,
+      \`created_at\` datetime NOT NULL,
+      \`voided_at\` datetime,
+      \`voided_by\` varchar(160),
+      \`void_reason\` varchar(200),
+      CONSTRAINT \`club_events_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_events_request_uq\` UNIQUE(\`request_key\`),
+      INDEX \`club_events_location_idx\` (\`location_id\`, \`created_at\`),
+      INDEX \`club_events_card_idx\` (\`card_id\`, \`created_at\`),
+      CONSTRAINT \`club_events_location_id_locations_id_fk\`
+        FOREIGN KEY (\`location_id\`) REFERENCES \`locations\`(\`id\`) ON DELETE cascade,
+      CONSTRAINT \`club_events_card_id_club_cards_id_fk\`
+        FOREIGN KEY (\`card_id\`) REFERENCES \`club_cards\`(\`id\`) ON DELETE cascade,
+      CONSTRAINT \`club_events_waiter_id_waiters_id_fk\`
+        FOREIGN KEY (\`waiter_id\`) REFERENCES \`waiters\`(\`id\`) ON DELETE set null
+    )`,
+  ],
+  [
+    "club_admin_access",
+    `CREATE TABLE \`club_admin_access\` (
+      \`id\` bigint AUTO_INCREMENT NOT NULL,
+      \`admin_user_id\` varchar(36) NOT NULL,
+      \`admin_email\` varchar(255) NOT NULL,
+      \`member_id\` int,
+      \`action\` varchar(40) NOT NULL,
+      \`reason\` varchar(300) NOT NULL,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT \`club_admin_access_id\` PRIMARY KEY(\`id\`),
+      INDEX \`club_admin_access_created_idx\` (\`created_at\`)
+    )`,
+  ],
+];
+
+/**
+ * Las tablas del Club, en el orden que piden sus claves foráneas, y el PIN de
+ * los empleados para el modo validación.
+ */
+async function crearTablasDelClub(ctx: Contexto) {
+  ctx.grupo = "Club de recompensas";
+
+  for (const [tabla, sql] of TABLAS_DEL_CLUB) {
+    if (await ctx.existeTabla(tabla)) {
+      ctx.anotar(`tabla ${tabla}`, "ya-estaba");
+    } else {
+      await ctx.correr(`tabla ${tabla}`, sql);
+    }
+  }
+
+  if ((await ctx.tipoColumna("waiters", "pin_hash")) !== null) {
+    ctx.anotar("waiters.pin_hash", "ya-estaba");
+  } else {
+    await ctx.correr(
+      "waiters.pin_hash",
+      "ALTER TABLE `waiters` ADD `pin_hash` varchar(64)"
+    );
+  }
+}
 
 async function configurarModoDeCarta(ctx: Contexto) {
   ctx.grupo = "Modo de carta";

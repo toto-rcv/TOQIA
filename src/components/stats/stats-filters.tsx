@@ -23,12 +23,15 @@ import { useTranslations } from "next-intl";
 export function StatsFilters({
   locations,
   showLocation = true,
+  /** El selector Día/Semana/Mes solo tiene sentido donde hay un gráfico. */
+  showGranularity = true,
   /** Fecha máxima seleccionable, calculada en el servidor para evitar que el
    *  reloj del navegador arme rangos en el futuro. */
   maxDate,
 }: {
   locations: { id: number; name: string }[];
   showLocation?: boolean;
+  showGranularity?: boolean;
   maxDate: string;
 }) {
   const router = useRouter();
@@ -121,7 +124,7 @@ export function StatsFilters({
                 className={cn(
                   "rounded-pill px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-150",
                   periodo === key
-                    ? "bg-ex-blue text-white"
+                    ? "bg-ex-action text-ex-on-action"
                     : "text-ex-text-muted hover:text-ex-text"
                 )}
               >
@@ -139,7 +142,7 @@ export function StatsFilters({
               "flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-[12.5px] font-medium",
               "transition-colors duration-150",
               rangoActivo
-                ? "bg-ex-blue text-white"
+                ? "bg-ex-action text-ex-on-action"
                 : abierto
                   ? "bg-ex-elevated text-ex-text"
                   : "text-ex-text-muted hover:text-ex-text"
@@ -150,6 +153,7 @@ export function StatsFilters({
           </button>
         </div>
 
+        {showGranularity ? (
         <div className="flex shrink-0 items-center rounded-pill border border-ex-border bg-ex-surface p-1 shadow-subtle">
           {granularidades.map((item) => (
             <button
@@ -168,6 +172,7 @@ export function StatsFilters({
             </button>
           ))}
         </div>
+        ) : null}
 
         {/* El selector de local solo aparece si hay más de uno: con un solo
             local sería un control que nunca cambia nada. */}
