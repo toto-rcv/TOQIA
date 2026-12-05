@@ -28,6 +28,14 @@ export function generateStaticParams() {
   return IDIOMAS.map((locale) => ({ locale }));
 }
 
+/**
+ * Solo existen los siete idiomas de arriba. Sin esto, `/hola` entraría acá
+ * como si "hola" fuera un idioma y el 404 saldría de este layout, que no puede
+ * dibujarlo; así no coincide con ninguna ruta y lo atiende
+ * `src/app/global-not-found.tsx`.
+ */
+export const dynamicParams = false;
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

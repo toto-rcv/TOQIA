@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   // La IP real sale de X-Forwarded-For contando desde el final, según cuántos
   // proxies de confianza hay delante (TRUSTED_PROXY_HOPS). Ver src/lib/request-ip.ts.
   experimental: {
+    // Un solo 404 para toda la app aunque haya dos layouts raíz:
+    // src/app/global-not-found.tsx.
+    globalNotFound: true,
     // Server Actions: el panel las usa para todas las mutaciones.
     // El límite tiene que dar para el formulario de la landing completo, que
     // puede llevar logo + portada + foto de cierre + la carta en PDF de una

@@ -1972,5 +1972,34 @@
       "enviado": "Opening WhatsApp… If it didn't open, message us at +34 678 66 34 34.",
       "mensaje": "Hi, I'd like a free TOQIA demo.\n\nName: {nombre}\nBusiness and city: {negocio}\nContact: {contacto}\nI'd like to improve: {mejorar}"
     }
+  },
+  "Sitio404": {
+    "metaTitulo": "Page not found · TOQIA",
+    "codigo": "Error 404",
+    "kicker": "Error 404 · Tap with no answer",
+    "titulo": "This page isn't responding to the tap.",
+    "texto": "The link may be mistyped or the page may have moved. What you're looking for is probably just a tap away.",
+    "volver": "Back to home",
+    "club": "Explore TOQIA Club",
+    "nota": "Did you get here from a wristband or a QR code? That link may not be activated yet: let the staff know.",
+    "atajos": {
+      "titulo": "Shortcuts",
+      "inicio": {
+        "titulo": "Home",
+        "texto": "The TOQIA ecosystem for your business."
+      },
+      "club": {
+        "titulo": "TOQIA Club",
+        "texto": "Stamps and rewards, no app."
+      },
+      "planes": {
+        "titulo": "Pricing",
+        "texto": "€29.90/month + VAT, no lock-in."
+      },
+      "demo": {
+        "titulo": "Free demo",
+        "texto": "We'll show you TOQIA in your business."
+      }
+    }
   }
 }

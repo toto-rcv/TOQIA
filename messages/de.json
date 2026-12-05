@@ -1735,5 +1735,34 @@
       "enviado": "WhatsApp wird geöffnet … Falls nicht, schreiben Sie uns an +34 678 66 34 34.",
       "mensaje": "Hallo, ich möchte eine kostenlose TOQIA-Demo.\n\nName: {nombre}\nBetrieb und Stadt: {negocio}\nKontakt: {contacto}\nIch möchte verbessern: {mejorar}"
     }
+  },
+  "Sitio404": {
+    "metaTitulo": "Seite nicht gefunden · TOQIA",
+    "codigo": "Fehler 404",
+    "kicker": "Fehler 404 · Tipp ohne Antwort",
+    "titulo": "Diese Seite reagiert nicht auf den Tipp.",
+    "texto": "Vielleicht ist der Link falsch geschrieben oder die Seite wurde verschoben. Was Sie suchen, ist bestimmt nur einen Tipp entfernt.",
+    "volver": "Zur Startseite",
+    "club": "TOQIA Club kennenlernen",
+    "nota": "Kommen Sie von einem Armband oder QR-Code? Vielleicht ist der Link noch nicht aktiviert – sagen Sie dem Personal Bescheid.",
+    "atajos": {
+      "titulo": "Schnellzugriff",
+      "inicio": {
+        "titulo": "Start",
+        "texto": "Das TOQIA-Ökosystem für Ihren Betrieb."
+      },
+      "club": {
+        "titulo": "TOQIA Club",
+        "texto": "Stempel und Prämien, ohne App."
+      },
+      "planes": {
+        "titulo": "Preise",
+        "texto": "29,90 €/Monat zzgl. MwSt., ohne Mindestlaufzeit."
+      },
+      "demo": {
+        "titulo": "Kostenlose Demo",
+        "texto": "Wir zeigen Ihnen TOQIA in Ihrem Betrieb."
+      }
+    }
   }
 }

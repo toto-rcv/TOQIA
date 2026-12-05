@@ -1735,5 +1735,34 @@
       "enviado": "WhatsApp wordt geopend… Lukt dat niet, stuur ons dan een bericht op +34 678 66 34 34.",
       "mensaje": "Hallo, ik wil graag een gratis demo van TOQIA.\n\nNaam: {nombre}\nZaak en plaats: {negocio}\nContact: {contacto}\nIk wil verbeteren: {mejorar}"
     }
+  },
+  "Sitio404": {
+    "metaTitulo": "Pagina niet gevonden · TOQIA",
+    "codigo": "Fout 404",
+    "kicker": "Fout 404 · Tik zonder antwoord",
+    "titulo": "Deze pagina reageert niet op de tik.",
+    "texto": "Misschien is de link verkeerd getypt of is de pagina verplaatst. Wat je zoekt is vast maar één tik verwijderd.",
+    "volver": "Terug naar home",
+    "club": "Ontdek TOQIA Club",
+    "nota": "Kom je via een polsband of QR-code? Misschien is die link nog niet geactiveerd: laat het personeel het weten.",
+    "atajos": {
+      "titulo": "Snelkoppelingen",
+      "inicio": {
+        "titulo": "Home",
+        "texto": "Het TOQIA-ecosysteem voor je zaak."
+      },
+      "club": {
+        "titulo": "TOQIA Club",
+        "texto": "Stempels en beloningen, zonder app."
+      },
+      "planes": {
+        "titulo": "Prijzen",
+        "texto": "€ 29,90/maand excl. btw, geen vaste looptijd."
+      },
+      "demo": {
+        "titulo": "Gratis demo",
+        "texto": "We laten je TOQIA in je zaak zien."
+      }
+    }
   }
 }

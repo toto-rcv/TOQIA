@@ -14,23 +14,26 @@ export async function Cabecera({
   activa,
 }: {
   locale: string;
-  activa: PaginaDelSitio;
+  /** `null` en páginas que no son Inicio ni Club, como el 404. */
+  activa: PaginaDelSitio | null;
 }) {
   const t = await getTranslations({ locale, namespace: "SitioComun.nav" });
   const rutas = rutasDelSitio(locale);
   const enInicio = activa === "inicio";
   const ancla = (id: string) => (enInicio ? `#${id}` : `${rutas.inicio}#${id}`);
+  // Inicio y Club tienen su propia sección de contacto; el 404 no.
+  const contacto = activa ? "#contacto" : `${rutas.inicio}#contacto`;
 
   const enlaces = [
     { href: rutas.inicio, label: t("inicio"), activo: enInicio },
     { href: ancla("soluciones"), label: t("ecosistema"), activo: false },
-    { href: rutas.club, label: t("club"), activo: !enInicio },
+    { href: rutas.club, label: t("club"), activo: activa === "club" },
     { href: ancla("acompanamiento"), label: t("metodo"), activo: false },
     { href: ancla("planes"), label: t("planes"), activo: false },
-    { href: "#contacto", label: t("contacto"), activo: false },
+    { href: contacto, label: t("contacto"), activo: false },
   ];
   const otraPagina = (idioma: string) =>
-    rutasDelSitio(idioma)[enInicio ? "inicio" : "club"];
+    rutasDelSitio(idioma)[activa === "club" ? "club" : "inicio"];
 
   return (
     <header className="tq-header">
@@ -66,7 +69,7 @@ export async function Cabecera({
           </div>
         </details>
 
-        <a className="btn r-hide tq-cta" href="#contacto">
+        <a className="btn r-hide tq-cta" href={contacto}>
           {t("cta")}
         </a>
 
@@ -87,7 +90,7 @@ export async function Cabecera({
                 </a>
               ))}
             </p>
-            <a href="#contacto" className="tq-menu-cta">
+            <a href={contacto} className="tq-menu-cta">
               {t("cta")}
             </a>
           </div>

@@ -3,7 +3,14 @@ import { getTranslations } from "next-intl/server";
 import { IDIOMAS, NOMBRE_DE_IDIOMA } from "@/i18n/locales";
 import { rutasDelSitio } from "./rutas";
 
-export async function Pie({ locale }: { locale: string }) {
+export async function Pie({
+  locale,
+  conContacto = true,
+}: {
+  locale: string;
+  /** Si la página tiene su propia sección #contacto (el 404 no). */
+  conContacto?: boolean;
+}) {
   const t = await getTranslations({ locale, namespace: "SitioComun" });
   const rutas = rutasDelSitio(locale);
   const anio = new Date().getFullYear();
@@ -22,7 +29,7 @@ export async function Pie({ locale }: { locale: string }) {
             <a href={rutas.inicio}>{t("nav.inicio")}</a>
             <a href={rutas.club}>{t("nav.club")}</a>
             <a href={`${rutas.inicio}#planes`}>{t("nav.planes")}</a>
-            <a href="#contacto">{t("nav.contacto")}</a>
+            <a href={conContacto ? "#contacto" : `${rutas.inicio}#contacto`}>{t("nav.contacto")}</a>
           </nav>
         </div>
         <div className="tq-pie-idiomas" aria-label={t("nav.idioma")}>
