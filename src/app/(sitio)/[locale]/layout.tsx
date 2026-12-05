@@ -5,8 +5,6 @@ import { GeistSans } from "geist/font/sans";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
-import "../../globals.css";
-
 import { getPathname } from "@/i18n/navegacion";
 import { IDIOMAS, type Idioma } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
@@ -15,6 +13,9 @@ import { sitioUrl } from "@/lib/utils";
 /**
  * El layout raíz del sitio comercial. Ver la nota en `(app)/layout.tsx` sobre
  * por qué son dos y no uno.
+ *
+ * No carga `globals.css` (Tailwind): Inicio y Club traen su propia hoja de
+ * estilos (`sitio-inicio.css`, `sitio-club.css`), que es la del diseño elegido.
  */
 
 /**
@@ -30,7 +31,7 @@ export function generateStaticParams() {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#050B12",
+  themeColor: "#13202A",
 };
 
 export async function generateMetadata({
@@ -92,7 +93,20 @@ export default async function SitioLayout({
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} className={`scroll-smooth ${GeistSans.variable} ${GeistMono.variable}`}>
+    // suppressHydrationWarning: el script de abajo agrega la clase `js` al
+    // <html> antes de que React hidrate.
+    <html lang={locale} className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Marca que hay JavaScript antes de pintar, para que los bloques que
+            se revelan al hacer scroll arranquen ocultos y no parpadeen. Si el
+            JS de la página no llega en 4 s, se quita y todo queda visible. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "document.documentElement.classList.add('js');setTimeout(function(){var h=document.documentElement;if(!h.classList.contains('m-listo'))h.classList.remove('js')},4000)",
+          }}
+        />
+      </head>
       <body suppressHydrationWarning>{children}</body>
     </html>
   );
