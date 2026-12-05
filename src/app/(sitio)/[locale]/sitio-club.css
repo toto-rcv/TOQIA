@@ -101,18 +101,18 @@ details>summary+*{overflow:hidden}
 /* ── Traspaso entre Inicio y Club ───────────────────────────────────
    Navegadores con transiciones entre documentos (Chrome, Edge, Safari
    18.2+): la cabecera se queda quieta, la página actual se aleja y la
-   nueva sube como un telón. El resto usa el telón de respaldo (abajo). */
+   nueva entra desde la derecha como un telón. El resto usa el telón de respaldo (abajo). */
 @view-transition{navigation:auto}
 .tq-header{view-transition-name:tq-header}
 ::view-transition{background:#13202A}
 ::view-transition-group(tq-header){animation-duration:.55s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
-::view-transition-old(root){animation:tq-vt-sale .85s cubic-bezier(.7,0,.2,1) both;transform-origin:50% 30%}
+::view-transition-old(root){animation:tq-vt-sale .85s cubic-bezier(.7,0,.2,1) both;transform-origin:0 50%}
 ::view-transition-new(root){animation:tq-vt-entra .95s cubic-bezier(.7,0,.2,1) both}
-@keyframes tq-vt-sale{to{transform:scale(.9) translateY(-4%);opacity:0;filter:blur(8px) brightness(.5)}}
-@keyframes tq-vt-entra{from{clip-path:inset(100% 0 0 0 round 40px 40px 0 0);transform:translateY(10%)}60%{clip-path:inset(0 0 0 0 round 28px 28px 0 0)}to{clip-path:inset(0 0 0 0 round 0);transform:none}}
-/* Telón de respaldo: sube al salir, y al llegar se levanta. */
-.tq-telon-sale{position:fixed;inset:0;z-index:100;background:#13202A;border-top:3px solid #9FE3CC;transform:translateY(100%);animation:tq-telon-sube .5s cubic-bezier(.7,0,.2,1) forwards;pointer-events:none}
-html.tq-telon body::after{content:"";position:fixed;inset:0;z-index:100;background:#13202A;border-bottom:3px solid #9FE3CC;animation:tq-telon-se-va .75s .08s cubic-bezier(.7,0,.2,1) forwards;pointer-events:none}
+@keyframes tq-vt-sale{to{transform:translateX(-12%) scale(.94);opacity:0;filter:blur(8px) brightness(.5)}}
+@keyframes tq-vt-entra{from{clip-path:inset(0 0 0 100% round 40px 0 0 40px);transform:translateX(10%)}60%{clip-path:inset(0 0 0 0 round 28px 0 0 28px)}to{clip-path:inset(0 0 0 0 round 0);transform:none}}
+/* Telón de respaldo: entra desde la derecha al salir y, al llegar, se va por la izquierda. */
+.tq-telon-sale{position:fixed;inset:0;z-index:100;background:#13202A;border-left:3px solid #9FE3CC;transform:translateX(100%);animation:tq-telon-sube .5s cubic-bezier(.7,0,.2,1) forwards;pointer-events:none}
+html.tq-telon body::after{content:"";position:fixed;inset:0;z-index:100;background:#13202A;border-right:3px solid #9FE3CC;animation:tq-telon-se-va .75s .08s cubic-bezier(.7,0,.2,1) forwards;pointer-events:none}
 @keyframes tq-telon-sube{to{transform:none}}
-@keyframes tq-telon-se-va{to{transform:translateY(-101%)}}
+@keyframes tq-telon-se-va{to{transform:translateX(-101%)}}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}.tq-telon-sale,html.tq-telon body::after{display:none}}
