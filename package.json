@@ -20,7 +20,8 @@
     "migrate:export": "tsx scripts/migrar-v2-exportar.ts",
     "migrate:reset": "tsx scripts/migrar-v2-limpiar.ts",
     "migrate:import": "tsx scripts/migrar-v2-importar.ts",
-    "email:prueba": "tsx --tsconfig scripts/probar-email/tsconfig.json scripts/probar-email/probar-email.ts"
+    "email:prueba": "tsx --tsconfig scripts/probar-email/tsconfig.json scripts/probar-email/probar-email.ts",
+    "empaquetar": "node scripts/empaquetar.mjs"
   },
   "dependencies": {
     "@fontsource/anton": "^5.3.0",

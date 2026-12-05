@@ -205,7 +205,6 @@ function Registro({
               {t("ventajaUnaCuenta")}
             </li>
           </ul>
-          <p className="pt-1 text-[12px] leading-relaxed text-tq-muted">{t("privacidadEmail", { local })}</p>
         </form>
       </section>
     );
@@ -280,7 +279,6 @@ function Registro({
             </button>
           )}
         </p>
-        <p className="text-[12px] leading-relaxed text-tq-muted">{t("privacidadEmail", { local })}</p>
       </form>
     </section>
   );

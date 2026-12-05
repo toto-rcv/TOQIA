@@ -9,6 +9,7 @@ import {
 } from "@/db/queries/locations";
 import { hasVisibleMenu } from "@/db/queries/menu";
 import { idiomaActual } from "@/i18n/actual";
+import { tarjetaDelClubParaLanding } from "@/lib/club/landing";
 import { landingTraducida } from "@/lib/traduccion/contenido";
 import { requireUser } from "@/lib/session";
 
@@ -61,6 +62,11 @@ export default async function VistaPreviaPage({
     getBraceletCodesOfLocation(location.id),
     idiomaActual().then((idioma) => landingTraducida(location.id, location, idioma)),
   ]);
+  // La tarjeta del Club, igual que en la página real. Sin pulseras en el local
+  // no hay a dónde llevar al cliente, así que no se muestra.
+  const club = codigos[0]
+    ? await tarjetaDelClubParaLanding(location.id, `/r/${encodeURIComponent(codigos[0])}`)
+    : null;
 
   return (
     <>
@@ -75,6 +81,7 @@ export default async function VistaPreviaPage({
         /* El selector también acá: es la forma que tiene el local de ver cómo
            le queda su página en cada idioma antes de que la vea un cliente. */
         volverA={`/vista-previa?local=${location.id}`}
+        club={club}
       />
     </>
   );

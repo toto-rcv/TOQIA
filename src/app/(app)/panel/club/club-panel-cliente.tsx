@@ -21,12 +21,15 @@ import type { ClubRewardType } from "@/db/schema";
 import { fraseDelPrograma, titularDelPrograma, type Programa } from "@/lib/club/programa";
 import { cn } from "@/lib/utils";
 import {
+  actualizarCaja,
   alternarClub,
   anularDesdeElPanel,
   definirPin,
+  generarCodigoDeVinculacion,
   guardarConfiguracion,
   revocarDispositivo,
   vincularEsteDispositivo,
+  type CodigoDeVinculacion,
 } from "./actions";
 
 type Resultado = { ok: true } | { ok: false; error: string };
@@ -477,42 +480,106 @@ export function AnularMovimiento({ locationId, eventId }: { locationId: number; 
 
 export function VincularDispositivo({ locationId }: { locationId: number }) {
   const t = useTranslations("ClubPanel");
+  const locale = useLocale();
   const router = useRouter();
   const [nombre, setNombre] = React.useState("");
+  const [codigo, setCodigo] = React.useState<CodigoDeVinculacion | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [pendiente, iniciar] = React.useTransition();
 
-  return (
-    <div className="space-y-2">
-      <Label htmlFor="club-dispositivo">{t("nombreDispositivo")}</Label>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          id="club-dispositivo"
-          className="min-w-[12rem] flex-1"
-          placeholder={t("nombreDispositivoPlaceholder")}
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          maxLength={80}
-        />
-        <Button
-          type="button"
-          variant="primary"
-          disabled={pendiente}
-          onClick={() =>
-            iniciar(async () => {
-              setError(null);
-              const r = await vincularEsteDispositivo(locationId, nombre);
-              if (!r.ok) return setError(r.error);
-              router.push("/validar");
-            })
-          }
-        >
-          <MonitorSmartphone />
-          {t("vincular")}
-        </Button>
+  function generar() {
+    iniciar(async () => {
+      setError(null);
+      const r = await generarCodigoDeVinculacion(locationId, nombre);
+      if (!r.ok) return setError(r.error);
+      setCodigo(r);
+    });
+  }
+
+  function listo() {
+    iniciar(async () => {
+      await actualizarCaja();
+      setCodigo(null);
+      setNombre("");
+      router.refresh();
+    });
+  }
+
+  if (codigo) {
+    const visible = `${codigo.codigo.slice(0, 4)}-${codigo.codigo.slice(4)}`;
+    const hora = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(codigo.expira);
+    const direccion = codigo.enlace.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
+    return (
+      <div className="space-y-4 rounded-2xl border border-ex-border bg-ex-surface p-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <svg
+            viewBox={`-2 -2 ${codigo.qr.tamano + 4} ${codigo.qr.tamano + 4}`}
+            className="size-36 shrink-0 rounded-xl bg-white"
+            role="img"
+            aria-label={t("vinculoQrAlt")}
+            shapeRendering="crispEdges"
+          >
+            <path d={codigo.qr.path} fill="#020C16" />
+          </svg>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ex-text-muted">{t("vinculoCodigo")}</p>
+            <p className="font-mono text-[28px] font-semibold tracking-[0.12em] text-ex-text">{visible}</p>
+            <p className="text-[12.5px] text-ex-text-muted">{t("vinculoVence", { hora })}</p>
+          </div>
+        </div>
+        <ol className="list-decimal space-y-1 pl-5 text-[13.5px] leading-relaxed text-ex-text-muted">
+          <li>{t("vinculoPaso1", { direccion })}</li>
+          <li>{t("vinculoPaso2")}</li>
+        </ol>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="primary" disabled={pendiente} onClick={listo}>
+            {t("vinculoListo")}
+          </Button>
+          <Button type="button" variant="outline" disabled={pendiente} onClick={generar}>
+            {t("vinculoOtro")}
+          </Button>
+        </div>
       </div>
-      <p className="text-[12.5px] text-ex-text-muted">{t("vincularAyuda")}</p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <Label htmlFor="club-dispositivo">{t("nombreDispositivo")}</Label>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            id="club-dispositivo"
+            className="min-w-[12rem] flex-1"
+            placeholder={t("nombreDispositivoPlaceholder")}
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            maxLength={80}
+          />
+          <Button type="button" variant="primary" disabled={pendiente} onClick={generar}>
+            <KeyRound />
+            {t("vinculoGenerar")}
+          </Button>
+        </div>
+        <p className="text-[12.5px] text-ex-text-muted">{t("vinculoAyuda")}</p>
+      </div>
       {error ? <AvisoDeError texto={error} /> : null}
+      <button
+        type="button"
+        disabled={pendiente}
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ex-blue hover:underline disabled:opacity-50"
+        onClick={() =>
+          iniciar(async () => {
+            setError(null);
+            const r = await vincularEsteDispositivo(locationId, nombre);
+            if (!r.ok) return setError(r.error);
+            router.push("/validar");
+          })
+        }
+      >
+        <MonitorSmartphone className="size-4" aria-hidden />
+        {t("vincular")}
+      </button>
     </div>
   );
 }

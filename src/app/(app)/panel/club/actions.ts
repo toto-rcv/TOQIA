@@ -9,7 +9,7 @@ import { clubDevices, db, waiters } from "@/db";
 import { clubRewardTypes, type ClubRewardType } from "@/db/schema";
 import { getLocationForAccount } from "@/db/queries/locations";
 import { getWaiterForAccount } from "@/db/queries/waiters";
-import { COOKIE_CAJA, COOKIE_TURNO, opcionesDeCookieDeCaja } from "@/lib/club/caja";
+import { COOKIE_CAJA, COOKIE_TURNO, crearVinculacion, opcionesDeCookieDeCaja } from "@/lib/club/caja";
 import { hashDePin, sha256, tokenAleatorio } from "@/lib/club/cripto";
 import type { Programa } from "@/lib/club/programa";
 import {
@@ -20,6 +20,8 @@ import {
 } from "@/lib/club/servicio";
 import { normalizeMenuIcon } from "@/lib/menu-icons";
 import { requireRestaurantUser } from "@/lib/session";
+import { sitioUrl } from "@/lib/utils";
+import qrcode from "qrcode-generator";
 
 /**
  * Acciones de /panel/club. Las mismas dos reglas que el resto del panel:
@@ -192,6 +194,51 @@ export async function vincularEsteDispositivo(locationId: number, nombre: string
   almacen.delete(COOKIE_TURNO);
   refrescar();
   return { ok: true };
+}
+
+export type CodigoDeVinculacion = {
+  ok: true;
+  codigo: string;
+  /** Instante de vencimiento, en ms. */
+  expira: number;
+  enlace: string;
+  /** El QR del enlace como path SVG de `tamano` × `tamano` módulos. */
+  qr: { path: string; tamano: number };
+};
+
+/**
+ * Genera el código de un solo uso para vincular una caja SIN iniciar sesión en
+ * ella. Se teclea en /validar del dispositivo de caja, o se escanea el QR, que
+ * abre /validar con el código ya puesto.
+ */
+export async function generarCodigoDeVinculacion(
+  locationId: number,
+  nombre: string
+): Promise<CodigoDeVinculacion | { ok: false; error: string }> {
+  const t = await getTranslations("ClubPanel");
+  const { local } = await localPropio(locationId);
+  if (!local) return { ok: false, error: t("errorLocal") };
+
+  const limpio = nombre.trim().slice(0, 80) || t("dispositivoSinNombre");
+  const { codigo, expira } = await crearVinculacion(locationId, limpio);
+  const enlace = `${sitioUrl()}/validar?vincular=${codigo}`;
+
+  const qr = qrcode(0, "M");
+  qr.addData(enlace);
+  qr.make();
+  const tamano = qr.getModuleCount();
+  let path = "";
+  for (let fila = 0; fila < tamano; fila++) {
+    for (let col = 0; col < tamano; col++) {
+      if (qr.isDark(fila, col)) path += `M${col} ${fila}h1v1h-1z`;
+    }
+  }
+  return { ok: true, codigo, expira: expira.getTime(), enlace, qr: { path, tamano } };
+}
+
+/** Para que el panel vea aparecer la caja recién vinculada. */
+export async function actualizarCaja(): Promise<void> {
+  refrescar();
 }
 
 export async function revocarDispositivo(locationId: number, deviceId: number): Promise<Resultado> {

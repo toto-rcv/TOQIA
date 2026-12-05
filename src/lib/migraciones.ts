@@ -590,6 +590,24 @@ const TABLAS_DEL_CLUB: Array<[string, string]> = [
     )`,
   ],
   [
+    "club_device_pairings",
+    `CREATE TABLE \`club_device_pairings\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`location_id\` int NOT NULL,
+      \`name\` varchar(80) NOT NULL,
+      \`code_hash\` varchar(64) NOT NULL,
+      \`expires_at\` datetime NOT NULL,
+      \`used_at\` datetime,
+      \`device_id\` int,
+      \`created_at\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT \`club_device_pairings_id\` PRIMARY KEY(\`id\`),
+      CONSTRAINT \`club_device_pairings_code_uq\` UNIQUE(\`code_hash\`),
+      INDEX \`club_device_pairings_location_idx\` (\`location_id\`),
+      CONSTRAINT \`club_device_pairings_location_id_locations_id_fk\`
+        FOREIGN KEY (\`location_id\`) REFERENCES \`locations\`(\`id\`) ON DELETE cascade
+    )`,
+  ],
+  [
     "club_events",
     `CREATE TABLE \`club_events\` (
       \`id\` bigint AUTO_INCREMENT NOT NULL,

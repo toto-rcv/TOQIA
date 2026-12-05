@@ -953,6 +953,33 @@ export const clubDevices = mysqlTable(
   ]
 );
 
+/**
+ * Códigos de un solo uso para vincular una caja sin iniciar sesión en ella:
+ * el dueño lo genera en su panel y se teclea (o se escanea) en /validar.
+ * El código no se guarda en claro, solo su HMAC.
+ */
+export const clubDevicePairings = mysqlTable(
+  "club_device_pairings",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    locationId: int("location_id")
+      .notNull()
+      .references(() => locations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    codeHash: varchar("code_hash", { length: 64 }).notNull(),
+    expiresAt: datetime("expires_at").notNull(),
+    usedAt: datetime("used_at"),
+    deviceId: int("device_id"),
+    createdAt: datetime("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("club_device_pairings_code_uq").on(table.codeHash),
+    index("club_device_pairings_location_idx").on(table.locationId),
+  ]
+);
+
 export const clubEvents = mysqlTable(
   "club_events",
   {

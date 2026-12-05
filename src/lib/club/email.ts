@@ -80,7 +80,9 @@ function transporteSmtp(config: ConfigSmtp): Transporter {
   return transporte;
 }
 
-async function enviarPorSmtp(config: ConfigSmtp, correo: Correo): Promise<boolean> {
+const HOST_SMTP_HOSTINGER = "smtp.hostinger.com";
+
+async function intentarSmtp(config: ConfigSmtp, correo: Correo): Promise<{ ok: true } | { ok: false; code: string; mensaje: string }> {
   const desde = process.env.CLUB_EMAIL_FROM?.trim();
   const remitente = desde ? separarRemitente(desde) : { name: NOMBRE_POR_DEFECTO, email: config.user };
   try {
@@ -91,14 +93,41 @@ async function enviarPorSmtp(config: ConfigSmtp, correo: Correo): Promise<boolea
       html: correo.html,
       text: correo.texto,
     });
-    return true;
+    return { ok: true };
   } catch (error) {
-    console.error(
-      `[club] El servidor SMTP (${config.host}:${config.port}) rechazó el email:`,
-      error instanceof Error ? error.message : error
-    );
-    return false;
+    const e = error as { code?: string; message?: string };
+    return { ok: false, code: e.code ?? "", mensaje: e.message ?? String(error) };
   }
+}
+
+async function enviarPorSmtp(config: ConfigSmtp, correo: Correo): Promise<boolean> {
+  let r = await intentarSmtp(config, correo);
+  if (r.ok) return true;
+  let usado = config.host;
+
+  // Error típico en Hostinger: poner el servidor del webmail (mail.hostinger.com)
+  // en lugar del de envío. Si no es un problema de usuario/contraseña, se
+  // reintenta una vez con el servidor SMTP correcto.
+  const host = config.host.toLowerCase();
+  if (r.code !== "EAUTH" && host.includes("hostinger") && host !== HOST_SMTP_HOSTINGER) {
+    const otra = await intentarSmtp({ ...config, host: HOST_SMTP_HOSTINGER }, correo);
+    if (otra.ok) {
+      console.warn(
+        `[club] ${config.host} no aceptó el email (${r.mensaje}); se envió por ${HOST_SMTP_HOSTINGER}. ` +
+          `Cambiá SMTP_HOST a "${HOST_SMTP_HOSTINGER}".`
+      );
+      return true;
+    }
+    console.error(`[club] ${config.host} no aceptó el email: ${r.mensaje}. Se reintentó con ${HOST_SMTP_HOSTINGER}.`);
+    r = otra;
+    usado = HOST_SMTP_HOSTINGER;
+  }
+
+  console.error(
+    `[club] El servidor SMTP (${usado}:${config.port}) rechazó el email [${r.code || "sin código"}]: ${r.mensaje}` +
+      (r.code === "EAUTH" ? " → revisá SMTP_USER y SMTP_PASS." : "")
+  );
+  return false;
 }
 
 async function enviarPorBrevo(apiKey: string, correo: Correo): Promise<boolean> {

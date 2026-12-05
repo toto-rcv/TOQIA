@@ -153,3 +153,21 @@ export function leerTurno(valor: string | undefined, deviceId: number, ahora = D
 }
 
 export const DURACION_TURNO_S = TURNO_MS / 1000;
+
+/* ── Vincular una caja con código ──────────────────────────────────────────── */
+
+/** 8 caracteres sin ambiguos (31^8 ≈ 8,5 × 10^11): imposible de adivinar con el límite de intentos. */
+export function codigoDeVinculacion(): string {
+  let codigo = "";
+  for (let i = 0; i < 8; i++) codigo += ALFABETO[randomInt(0, ALFABETO.length)];
+  return codigo;
+}
+
+/** "abcd-2345" → "ABCD2345". Tolera espacios, guiones y minúsculas. */
+export function normalizarCodigoDeVinculacion(valor: string): string {
+  return valor.toUpperCase().replace(/[^0-9A-Z]/g, "");
+}
+
+export function hashDeVinculacion(codigo: string): string {
+  return createHmac("sha256", clave("vinculo")).update(codigo).digest("hex");
+}

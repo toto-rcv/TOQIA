@@ -1,12 +1,14 @@
 "use server";
 
 import { and, eq, isNotNull } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { clubCards, clubDevices, clubMembers, db, waiters } from "@/db";
 import { getBraceletCodesOfLocation, getLocationById } from "@/db/queries/locations";
 import {
+  canjearVinculacion,
+  COOKIE_CAJA,
   COOKIE_TURNO,
   dispositivoActual,
   empleadoDelTurno,
@@ -25,6 +27,7 @@ import {
   tarjetaPorCodigo,
   type RecompensaVigente,
 } from "@/lib/club/servicio";
+import { getClientIp } from "@/lib/request-ip";
 import { formatDate, sitioUrl } from "@/lib/utils";
 
 /**
@@ -61,6 +64,24 @@ async function marcarUso(deviceId: number) {
   await db.update(clubDevices).set({ lastUsedAt: new Date() }).where(eq(clubDevices.id, deviceId));
 }
 
+/**
+ * Vincula ESTE dispositivo como caja con el código que el dueño generó en su
+ * panel. No pide sesión: el código es la autorización (un solo uso, 15 min).
+ */
+export async function vincularConCodigo(codigo: string): Promise<{ ok: true } | Fallo> {
+  const t = await getTranslations("ClubCaja");
+  const ip = getClientIp(await headers()) ?? "sin-ip";
+  if (!permitir(`club-vinculo:${ip}`, 10, 15 * 60_000)) return { ok: false, error: t("errorVinculoBloqueado") };
+
+  const resultado = await canjearVinculacion(codigo);
+  if (!resultado) return { ok: false, error: t("errorVinculo") };
+
+  const almacen = await cookies();
+  almacen.set(COOKIE_CAJA, resultado.token, { ...opcionesDeCookieDeCaja, maxAge: 400 * 24 * 60 * 60 });
+  almacen.delete(COOKIE_TURNO);
+  return { ok: true };
+}
+
 export async function entrarConPin(pin: string): Promise<{ ok: true } | Fallo> {
   const ctx = await contexto();
   if (!ctx.ok) return { ok: false, error: ctx.error };
@@ -83,10 +104,15 @@ export async function entrarConPin(pin: string): Promise<{ ok: true } | Fallo> {
     .limit(1);
   if (!empleado) return { ok: false, error: t("errorPin") };
 
-  (await cookies()).set(COOKIE_TURNO, crearTurno(empleado.id, dispositivo.id), {
+  const almacen = await cookies();
+  almacen.set(COOKIE_TURNO, crearTurno(empleado.id, dispositivo.id), {
     ...opcionesDeCookieDeCaja,
     maxAge: DURACION_TURNO_S,
   });
+  // Cada turno renueva la vinculación: una caja que se usa no caduca nunca;
+  // solo se desvincula desde el panel (o si se borran los datos del navegador).
+  const token = almacen.get(COOKIE_CAJA)?.value;
+  if (token) almacen.set(COOKIE_CAJA, token, { ...opcionesDeCookieDeCaja, maxAge: 400 * 24 * 60 * 60 });
   await marcarUso(dispositivo.id);
   return { ok: true };
 }

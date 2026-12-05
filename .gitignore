@@ -149,3 +149,6 @@ temp/
 *.tmp
 *.bak
 *.orig
+
+# Archivo para subir a Hostinger (npm run empaquetar)
+toqia-deploy.zip

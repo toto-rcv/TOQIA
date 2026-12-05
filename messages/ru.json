@@ -1284,7 +1284,6 @@
     "recibirCodigo": "Получить код по email",
     "ventajaSinContrasena": "Без паролей: вы входите по коду, который приходит сразу.",
     "ventajaUnaCuenta": "Один аккаунт для всех заведений с TOQIA.",
-    "privacidadEmail": "Ваш email видит только команда TOQIA. У {local} нет к нему доступа.",
     "privacidadEmailGeneral": "Ваш email видит только команда TOQIA. У заведений нет к нему доступа.",
     "revisaEmail": "Проверьте почту",
     "codigoEnviado": "Мы отправили вам новый код.",

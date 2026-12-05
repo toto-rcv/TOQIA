@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { getLocationById } from "@/db/queries/locations";
@@ -7,6 +6,7 @@ import { dispositivoActual, empleadoDelTurno } from "@/lib/club/caja";
 import { reglaDelSello } from "@/lib/club/programa";
 import { programaDelLocal } from "@/lib/club/servicio";
 import { Caja } from "./caja-cliente";
+import { VincularCaja } from "./vincular-cliente";
 
 export const dynamic = "force-dynamic";
 
@@ -18,27 +18,29 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * El modo validación: la pantalla de la caja. Oscura y a pantalla completa,
  * con botones grandes para usar con una mano. Solo funciona en un
- * dispositivo que el dueño vinculó desde /panel/club → Caja.
+ * dispositivo vinculado a un local: si no lo está, pide el código de
+ * vinculación que el dueño genera en /panel/club → Caja (sin iniciar sesión).
  */
-export default async function ValidarPage() {
-  const [t, locale, dispositivo] = await Promise.all([
+export default async function ValidarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ vincular?: string }>;
+}) {
+  const [t, locale, dispositivo, { vincular }] = await Promise.all([
     getTranslations("ClubCaja"),
     getLocale(),
     dispositivoActual(),
+    searchParams,
   ]);
 
   if (!dispositivo) {
+    const codigo = typeof vincular === "string" ? vincular.slice(0, 20) : null;
     return (
       <Fondo>
-        <div className="mx-auto max-w-[420px] space-y-4 px-6 pt-24 text-center">
+        <div className="mx-auto max-w-[420px] space-y-5 px-6 pt-20 text-center">
           <h1 className="text-[24px] font-semibold">{t("noVinculadoTitulo")}</h1>
           <p className="text-[15px] leading-relaxed text-[#94A8BE]">{t("noVinculadoTexto")}</p>
-          <Link
-            href="/panel/club?tab=caja"
-            className="inline-flex h-12 items-center rounded-2xl bg-[#03CBFD] px-6 text-[15px] font-semibold text-[#020C16]"
-          >
-            {t("irAlPanel")}
-          </Link>
+          <VincularCaja codigoInicial={codigo} />
         </div>
       </Fondo>
     );

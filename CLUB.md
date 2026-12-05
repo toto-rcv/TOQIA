@@ -16,7 +16,7 @@ recompensa que eligió el negocio.
    ```
 
 2. **Base de datos**: `npm run migrate` en desarrollo, o *Admin → Mantenimiento*
-   en producción. Crea las 9 tablas `club_*` y la columna `waiters.pin_hash`.
+   en producción. Crea las 10 tablas `club_*` y la columna `waiters.pin_hash`.
 
 3. **Email** (variables de entorno):
 
@@ -47,7 +47,7 @@ recompensa que eligió el negocio.
 | `/r/[code]` | Cliente | Tarjeta destacada del Club debajo de la reseña (solo si el Club está activo) |
 | `/r/[code]/club` | Cliente | Registro con email + código, tarjeta, QR que cambia cada 30 s, recompensa |
 | `/club/cuenta` | Cliente | Sus tarjetas, nombre opcional, cambiar email, cerrar sesión, borrar cuenta |
-| `/panel/club` | Negocio | Resumen, Socios, Historial (anular), Configuración, Caja y empleados (PIN, dispositivos) |
+| `/panel/club` | Negocio | Resumen, Socios, Historial (anular), Configuración, Caja y empleados (PIN, dispositivos, código de vinculación) |
 | `/validar` | Empleado | Modo validación: PIN, escáner (o código de 6 caracteres), sellar, canjear, deshacer 2 min |
 | `/admin/club` | Admin TOQIA | Buscar socio por email (con motivo), cambiar email, borrar datos; registro de accesos |
 
@@ -98,3 +98,20 @@ cualquier clave que falte con el castellano en vez de romper la pantalla).
 - La cámara del navegador solo funciona con HTTPS (en producción, sí). Probando
   desde el celular por la IP de la LAN no hay cámara: usar el código corto.
 - Fase 2 (pendiente): email de caducidad, bloque en TOQIA Weekly, alertas.
+
+## Vincular una caja sin iniciar sesión en ella
+
+El empleado nunca entra a la cuenta del negocio:
+
+1. El dueño, desde **su** dispositivo: *Club → Caja y empleados* → nombre de la
+   caja → **Generar código de vinculación**. Sale un código de 8 caracteres y un
+   QR. Vale **una sola vez y 15 minutos**; generar otro anula el anterior.
+2. En el móvil o la tablet de caja (o el móvil personal del empleado): abrir
+   `/validar` y teclear el código, o escanear el QR con la cámara (abre
+   `/validar?vincular=…` y se vincula solo).
+3. Ese navegador queda como caja de ese local: solo puede escanear, sellar y
+   canjear. `/panel` le pide iniciar sesión. Cada empleado entra con su PIN.
+4. Si el aparato se pierde o el empleado se va: *Desvincular* en la lista.
+
+El código se guarda solo como HMAC (`club_device_pairings`), y `/validar`
+permite 10 intentos cada 15 minutos por IP.
