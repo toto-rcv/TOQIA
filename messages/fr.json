@@ -1743,26 +1743,6 @@
     "titulo": "Cette page ne répond pas.",
     "texto": "Le lien est peut-être mal saisi ou la page a été déplacée. Ce que vous cherchez est sûrement à portée de geste.",
     "volver": "Retour à l'accueil",
-    "club": "Découvrir TOQIA Club",
-    "nota": "Vous arrivez d'un bracelet ou d'un QR ? Ce lien n'est peut-être pas encore activé : prévenez le personnel.",
-    "atajos": {
-      "titulo": "Raccourcis",
-      "inicio": {
-        "titulo": "Accueil",
-        "texto": "L'écosystème TOQIA pour votre commerce."
-      },
-      "club": {
-        "titulo": "TOQIA Club",
-        "texto": "Tampons et récompenses, sans application."
-      },
-      "planes": {
-        "titulo": "Tarifs",
-        "texto": "29,90 €/mois HT, sans engagement."
-      },
-      "demo": {
-        "titulo": "Démo gratuite",
-        "texto": "Nous vous montrons TOQIA dans votre commerce."
-      }
-    }
+    "club": "Découvrir TOQIA Club"
   }
 }

@@ -1743,26 +1743,6 @@
     "titulo": "Questa pagina non risponde al tocco.",
     "texto": "Forse il link è scritto male o la pagina è stata spostata. Quello che cerchi è sicuramente a un tocco da qui.",
     "volver": "Torna alla home",
-    "club": "Scopri TOQIA Club",
-    "nota": "Sei arrivato da un braccialetto o da un QR? Forse quel link non è ancora attivo: avvisa il personale.",
-    "atajos": {
-      "titulo": "Scorciatoie",
-      "inicio": {
-        "titulo": "Home",
-        "texto": "L'ecosistema TOQIA per la tua attività."
-      },
-      "club": {
-        "titulo": "TOQIA Club",
-        "texto": "Timbri e premi, senza app."
-      },
-      "planes": {
-        "titulo": "Prezzi",
-        "texto": "29,90 €/mese + IVA, senza vincoli."
-      },
-      "demo": {
-        "titulo": "Demo gratuita",
-        "texto": "Ti mostriamo TOQIA nella tua attività."
-      }
-    }
+    "club": "Scopri TOQIA Club"
   }
 }

@@ -1980,26 +1980,6 @@
     "titulo": "Esta página no responde al toque.",
     "texto": "Puede que el enlace esté mal escrito o que la página se haya movido. Lo que buscas seguramente está a un toque de aquí.",
     "volver": "Volver al inicio",
-    "club": "Conocer TOQIA Club",
-    "nota": "¿Llegaste desde una pulsera o un QR? Puede que ese enlace todavía no esté activado: avisa al personal del local.",
-    "atajos": {
-      "titulo": "Atajos",
-      "inicio": {
-        "titulo": "Inicio",
-        "texto": "El ecosistema TOQIA para tu negocio."
-      },
-      "club": {
-        "titulo": "TOQIA Club",
-        "texto": "Sellos y recompensas, sin app."
-      },
-      "planes": {
-        "titulo": "Planes",
-        "texto": "29,90 €/mes + IVA, sin permanencia."
-      },
-      "demo": {
-        "titulo": "Demo gratuita",
-        "texto": "Te enseñamos TOQIA en tu negocio."
-      }
-    }
+    "club": "Conocer TOQIA Club"
   }
 }

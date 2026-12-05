@@ -1980,26 +1980,6 @@
     "titulo": "This page isn't responding to the tap.",
     "texto": "The link may be mistyped or the page may have moved. What you're looking for is probably just a tap away.",
     "volver": "Back to home",
-    "club": "Explore TOQIA Club",
-    "nota": "Did you get here from a wristband or a QR code? That link may not be activated yet: let the staff know.",
-    "atajos": {
-      "titulo": "Shortcuts",
-      "inicio": {
-        "titulo": "Home",
-        "texto": "The TOQIA ecosystem for your business."
-      },
-      "club": {
-        "titulo": "TOQIA Club",
-        "texto": "Stamps and rewards, no app."
-      },
-      "planes": {
-        "titulo": "Pricing",
-        "texto": "€29.90/month + VAT, no lock-in."
-      },
-      "demo": {
-        "titulo": "Free demo",
-        "texto": "We'll show you TOQIA in your business."
-      }
-    }
+    "club": "Explore TOQIA Club"
   }
 }

@@ -1743,26 +1743,6 @@
     "titulo": "Deze pagina reageert niet op de tik.",
     "texto": "Misschien is de link verkeerd getypt of is de pagina verplaatst. Wat je zoekt is vast maar één tik verwijderd.",
     "volver": "Terug naar home",
-    "club": "Ontdek TOQIA Club",
-    "nota": "Kom je via een polsband of QR-code? Misschien is die link nog niet geactiveerd: laat het personeel het weten.",
-    "atajos": {
-      "titulo": "Snelkoppelingen",
-      "inicio": {
-        "titulo": "Home",
-        "texto": "Het TOQIA-ecosysteem voor je zaak."
-      },
-      "club": {
-        "titulo": "TOQIA Club",
-        "texto": "Stempels en beloningen, zonder app."
-      },
-      "planes": {
-        "titulo": "Prijzen",
-        "texto": "€ 29,90/maand excl. btw, geen vaste looptijd."
-      },
-      "demo": {
-        "titulo": "Gratis demo",
-        "texto": "We laten je TOQIA in je zaak zien."
-      }
-    }
+    "club": "Ontdek TOQIA Club"
   }
 }

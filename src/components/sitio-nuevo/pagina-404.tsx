@@ -18,13 +18,6 @@ export async function Pagina404({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "Sitio404" });
   const rutas = rutasDelSitio(locale);
 
-  const atajos = [
-    { href: rutas.inicio, titulo: t("atajos.inicio.titulo"), texto: t("atajos.inicio.texto") },
-    { href: rutas.club, titulo: t("atajos.club.titulo"), texto: t("atajos.club.texto") },
-    { href: `${rutas.inicio}#planes`, titulo: t("atajos.planes.titulo"), texto: t("atajos.planes.texto") },
-    { href: `${rutas.inicio}#contacto`, titulo: t("atajos.demo.titulo"), texto: t("atajos.demo.texto") },
-  ];
-
   return (
     <div className="tq404-pagina">
       <Cabecera locale={locale} activa={null} />
@@ -67,27 +60,6 @@ export async function Pagina404({ locale }: { locale: string }) {
             </a>
           </div>
 
-          <nav aria-label={t("atajos.titulo")} className="tq404-atajos">
-            <p>{t("atajos.titulo")}</p>
-            <ul>
-              {atajos.map((a, i) => (
-                <li key={a.href} style={{ animationDelay: `${0.75 + i * 0.08}s` }}>
-                  <a href={a.href}>
-                    <span>
-                      <strong>{a.titulo}</strong>
-                      <small>{a.texto}</small>
-                    </span>
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <p className="tq404-nota">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5" /><path d="M12 16h.01" /></svg>
-            {t("nota")}
-          </p>
         </div>
       </main>
 
