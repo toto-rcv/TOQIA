@@ -99,11 +99,13 @@ export default async function SitioLayout({
       <head>
         {/* Marca que hay JavaScript antes de pintar, para que los bloques que
             se revelan al hacer scroll arranquen ocultos y no parpadeen. Si el
-            JS de la página no llega en 4 s, se quita y todo queda visible. */}
+            JS de la página no llega en 4 s, se quita y todo queda visible.
+            También levanta el telón de llegada cuando se viene de la otra
+            página en un navegador sin transiciones entre documentos. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "document.documentElement.classList.add('js');setTimeout(function(){var h=document.documentElement;if(!h.classList.contains('m-listo'))h.classList.remove('js')},4000)",
+              "var h=document.documentElement;h.classList.add('js');setTimeout(function(){if(!h.classList.contains('m-listo'))h.classList.remove('js')},4000);try{if(sessionStorage.getItem('tq-telon')){sessionStorage.removeItem('tq-telon');h.classList.add('tq-telon');setTimeout(function(){h.classList.remove('tq-telon')},1200)}}catch(e){}",
           }}
         />
       </head>

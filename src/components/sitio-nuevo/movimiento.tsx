@@ -215,5 +215,30 @@ function iniciar(): () => void {
     on(doc, "keydown", (e: KeyboardEvent) => { if (e.key === "Escape") m.open = false; });
   });
 
+  /* 9. Traspaso entre Inicio y Club (y entre idiomas). Donde el navegador
+     tiene transiciones entre documentos lo hace el CSS (@view-transition);
+     acá solo va el telón de respaldo para los que no (Firefox). */
+  const conTransicionNativa = "onpagereveal" in (win as object);
+  if (!reduce && !conTransicionNativa) {
+    const PAGINA = /^\/(es|en|it|fr|de|nl|ru)(\/club)?\/?$/;
+    on(doc, "click", (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a");
+      if (!a || a.target || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || !PAGINA.test(url.pathname)) return;
+      if (url.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")) return;
+      e.preventDefault();
+      const telon = doc.createElement("div");
+      telon.className = "tq-telon-sale";
+      doc.body.appendChild(telon);
+      try { sessionStorage.setItem("tq-telon", "1"); } catch {}
+      win.setTimeout(() => { location.href = url.href; }, 480);
+    });
+    // Al volver con "atrás", el navegador puede restaurar la página tal
+    // como quedó: con el telón puesto. Se quita.
+    on(win, "pageshow", () => $$(".tq-telon-sale").forEach((t) => t.remove()));
+  }
+
   return () => limpiar.forEach((f) => f());
 }
