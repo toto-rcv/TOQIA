@@ -1,3 +1,5 @@
+import { monedaDe, numeroDeMonto, simboloDeMoneda } from "@/lib/moneda";
+
 /**
  * El precio de un plato, tal como lo ve el cliente: números y símbolo de
  * moneda en dos `<span>` para poder pintarlos por separado.
@@ -28,16 +30,23 @@ export function Precio({
   colores?: ColoresDePrecio;
   className?: string;
 }) {
+  // Pesos: "$10.000", con el signo adelante. El resto: "1000 €". Ver lib/moneda.ts.
+  const simbolo = simboloDeMoneda(currency);
+  const antes = monedaDe(simbolo) === "ARS";
+  const estiloSimbolo = colores?.simbolo ? { color: colores.simbolo } : undefined;
   return (
     <span
       className={className + " whitespace-nowrap"}
       style={colores?.precio ? { color: colores.precio } : undefined}
     >
+      {antes ? <span style={estiloSimbolo}>{simbolo}</span> : null}
       {texto}
-      <span style={colores?.simbolo ? { color: colores.simbolo } : undefined}>
-        {" "}
-        {currency}
-      </span>
+      {antes ? null : (
+        <span style={estiloSimbolo}>
+          {" "}
+          {simbolo}
+        </span>
+      )}
     </span>
   );
 }
@@ -47,20 +56,12 @@ export function Precio({
  * centavos en el camino. Se le saca el ".00" cuando es redondo, que es como lo
  * escribe una carta de verdad.
  *
- * El separador decimal lo pone `Intl`, no nosotros: castellano e italiano
- * escriben 12,50 y el inglés 12.50.
- *
- * Solo devuelve el número: `currency` es el símbolo que cargó el local ("€",
- * "$"), no un código ISO, así que no se puede usar `style: "currency"`, y se
- * dibuja aparte, después ("9,90 €" y no "€9,90", como en la mayoría de las
- * cartas europeas), para que pueda llevar su propio color.
+ * Solo devuelve el número; el símbolo lo dibuja `Precio`, aparte, para que
+ * pueda llevar su propio color. La forma la decide la moneda del local, igual
+ * en todos los idiomas (ver lib/moneda.ts): "10.000" en pesos, "1000" en euros.
  */
-export function formatNumber(price: string, idioma: string): string {
+export function formatNumber(price: string, _idioma: string, currency?: string | null): string {
   const numero = Number(price);
   if (!Number.isFinite(numero)) return price;
-
-  return new Intl.NumberFormat(idioma, {
-    minimumFractionDigits: Number.isInteger(numero) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(numero);
+  return numeroDeMonto(numero, currency ?? "€");
 }

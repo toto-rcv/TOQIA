@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { simboloDeMoneda } from "@/lib/moneda";
 import type { TarjetaDelClub } from "@/components/landing/landing-view";
 import { getLocationById } from "@/db/queries/locations";
 import { reglaDelSello, titularDelPrograma } from "@/lib/club/programa";
@@ -26,7 +27,7 @@ export async function tarjetaDelClubParaLanding(
       getLocationById(locationId),
       socioActual(),
     ]);
-    const simbolo = local?.currency ?? "€";
+    const simbolo = simboloDeMoneda(local?.currency);
     const tt = (clave: string, valores?: Record<string, string | number>) => t(clave, valores);
 
     let hechos: number | null = null;

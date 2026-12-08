@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, TriangleAlert } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   contraste,
   leerColorHex,
 } from "@/lib/color";
+import { partesDeMonto } from "@/lib/moneda";
 import { cn } from "@/lib/utils";
 import { updatePriceColors } from "./actions";
 
@@ -40,7 +41,7 @@ export function PriceColorCard({
   currencyColor: string | null;
 }) {
   const t = useTranslations("CartaAdmin");
-  const formato = useFormatter();
+  const ejemplo = partesDeMonto(12.5, currency);
 
   const [numeros, setNumeros] = React.useState(priceColor ?? "");
   const [simboloIgual, setSimboloIgual] = React.useState(!currencyColor);
@@ -158,10 +159,14 @@ export function PriceColorCard({
             className="flex items-baseline justify-end rounded-control border border-[#ECE7DF] px-4 py-3 text-[15.5px] font-semibold tabular-nums"
             style={{ backgroundColor: FONDO_TARJETA_CARTA }}
           >
-            <span style={{ color: efectivoNumeros }}>
-              {formato.number(12.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-            <span style={{ color: efectivoSimbolo }}>&nbsp;{currency}</span>
+            {/* Con la misma regla que la carta: "$12,50" o "12,50 €". */}
+            {ejemplo.simboloAntes ? (
+              <span style={{ color: efectivoSimbolo }}>{ejemplo.simbolo}</span>
+            ) : null}
+            <span style={{ color: efectivoNumeros }}>{ejemplo.numero}</span>
+            {ejemplo.simboloAntes ? null : (
+              <span style={{ color: efectivoSimbolo }}>&nbsp;{ejemplo.simbolo}</span>
+            )}
           </div>
         </div>
 

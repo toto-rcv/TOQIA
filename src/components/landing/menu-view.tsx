@@ -81,7 +81,7 @@ export async function MenuView({
       categoriaIcon: categoria.icon,
       name: plato.name,
       description: plato.description,
-      precio: plato.price ? formatNumber(plato.price, idioma) : null,
+      precio: plato.price ? formatNumber(plato.price, idioma, currency) : null,
       imageUrl: plato.imageUrl,
       available: plato.available,
       // Solo códigos de la lista cerrada, en su orden.
@@ -365,7 +365,7 @@ function Plato({
       {/* Sin precio no se dibuja nada: mejor un renglón sin número que un
           hueco vacío que parece un error de carga. */}
       {plato.price ? (
-        <Precio texto={formatNumber(plato.price, idioma)} currency={currency} colores={colores} />
+        <Precio texto={formatNumber(plato.price, idioma, currency)} currency={currency} colores={colores} />
       ) : null}
     </AbrirPlato>
   );

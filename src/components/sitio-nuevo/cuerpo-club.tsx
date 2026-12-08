@@ -1615,7 +1615,7 @@ export async function CuerpoClub({ locale }: { locale: string }) {
                       textAlign: "right",
                     }}
                   >
-                    {"5,00 €"}
+                    {"5 €"}
                   </span>
                 </div>
                 <div

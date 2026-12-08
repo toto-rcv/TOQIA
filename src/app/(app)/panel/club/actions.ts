@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 
+import { leerMonto } from "@/lib/moneda";
 import { clubDevices, db, waiters } from "@/db";
 import { clubRewardTypes, type ClubRewardType } from "@/db/schema";
 import { getLocationForAccount } from "@/db/queries/locations";
@@ -67,12 +68,16 @@ function problemaDelPrograma(programa: Programa): string | null {
   return null;
 }
 
-/** "5", "5,50", "5.5" → 500, 550, 550. Vacío → null. NaN si no es un importe. */
+/**
+ * "5", "5,50", "5.5", "5 €", "$10.000" → 500, 550, 550, 500, 1000000.
+ * Vacío → null. NaN si no es un importe (o pasa de 999.999,99).
+ * La lectura es la misma que la de los precios de la carta: ver leerMonto.
+ */
 function aCentimos(valor: FormDataEntryValue | null): number | null {
-  const texto = String(valor ?? "").trim().replace(/\s|€/g, "").replace(",", ".");
-  if (texto === "") return null;
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(texto)) return Number.NaN;
-  return Math.round(Number(texto) * 100);
+  const monto = leerMonto(String(valor ?? ""));
+  if (monto === null) return null;
+  if (!Number.isFinite(monto) || monto < 0 || monto > 999_999.99) return Number.NaN;
+  return Math.round(monto * 100);
 }
 
 function entero(valor: FormDataEntryValue | null): number | null {

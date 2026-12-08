@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { simboloDeMoneda } from "@/lib/moneda";
 import { Gift, Info, Monitor, Users } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -88,7 +89,7 @@ export default async function ClubPanelPage({
     programaDelLocal(elegido.id),
     getLocationById(elegido.id),
   ]);
-  const simbolo = local?.currency ?? "€";
+  const simbolo = simboloDeMoneda(local?.currency);
   const tt = (clave: string, valores?: Record<string, string | number>) => tc(clave, valores);
   const enlace = (tab: Pestana, extra = "") => `/panel/club?local=${elegido.id}&tab=${tab}${extra}`;
 

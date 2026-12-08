@@ -1,3 +1,4 @@
+import { textoDeMonto } from "@/lib/moneda";
 import type { ClubRewardSnapshot, ClubRewardType } from "@/db/schema";
 
 /**
@@ -58,14 +59,13 @@ export function snapshotDe(programa: Programa): ClubRewardSnapshot {
 /** Traductor mínimo: el de next-intl encaja sin adaptadores. */
 export type Traductor = (clave: string, valores?: Record<string, string | number>) => string;
 
-/** `5 €`, `7,50 €`. El símbolo es el que el local eligió para su carta. */
-export function formatearImporte(centimos: number, locale: string, simbolo = "€"): string {
-  const conDecimales = centimos % 100 !== 0;
-  const numero = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: conDecimales ? 2 : 0,
-    maximumFractionDigits: 2,
-  }).format(centimos / 100);
-  return `${numero} ${simbolo}`;
+/**
+ * `5 €`, `7,50 €`, `$10.000`. El símbolo es el que el local eligió para su
+ * carta; la forma (signo adelante o detrás, miles) la decide lib/moneda.ts y
+ * es la misma en todos los idiomas.
+ */
+export function formatearImporte(centimos: number, _locale: string, simbolo = "€"): string {
+  return textoDeMonto(centimos / 100, simbolo);
 }
 
 function formatearNumero(valor: number, locale: string): string {

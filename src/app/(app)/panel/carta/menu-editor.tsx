@@ -10,7 +10,9 @@ import {
   Settings2,
   Trash2,
 } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+
+import { textoDeMonto } from "@/lib/moneda";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -228,7 +230,6 @@ function ItemRow({
 }) {
   const t = useTranslations("CartaAdmin");
   const tAlergenos = useTranslations("Alergenos");
-  const formato = useFormatter();
   const [pending, startTransition] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
 
@@ -266,7 +267,7 @@ function ItemRow({
           {plato.price ? (
             // Mismo formato que ve el cliente: sin el ".00" cuando es redondo.
             <span className="shrink-0 text-[13px] font-semibold tabular-nums text-ex-text-secondary">
-              {formatearPrecio(plato.price, currency, formato)}
+              {formatearPrecio(plato.price, currency)}
             </span>
           ) : null}
         </div>
@@ -935,27 +936,11 @@ function ErrorBox({ message }: { message: string }) {
 }
 
 /**
- * Igual que en la carta pública: "6500 $" y no "$6500.00".
- *
- * El separador decimal sale del idioma activo (12,50 en castellano, 12.50 en
- * inglés): el número tiene que leerse igual acá que en la página del cliente.
- * `currency` es el símbolo que cargó el local ("€", "$"), no un código ISO,
- * así que se formatea el número y el símbolo se pone aparte, después.
+ * Igual que en la carta pública: "$6.500" en pesos, "6500 €" en euros, sin el
+ * ".00" cuando es redondo. La regla vive en lib/moneda.ts.
  */
-function formatearPrecio(
-  price: string,
-  currency: string,
-  formato: ReturnType<typeof useFormatter>
-): string {
+function formatearPrecio(price: string, currency: string): string {
   const numero = Number(price);
   if (!Number.isFinite(numero)) return `${price} ${currency}`;
-
-  const texto = Number.isInteger(numero)
-    ? formato.number(numero)
-    : formato.number(numero, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-
-  return `${texto} ${currency}`;
+  return textoDeMonto(numero, currency);
 }

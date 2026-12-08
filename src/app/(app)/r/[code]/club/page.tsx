@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { simboloDeMoneda } from "@/lib/moneda";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 
@@ -65,7 +66,7 @@ export default async function ClubPage({
     getLocationById(datos.locationId),
     socioActual(),
   ]);
-  const simbolo = local?.currency ?? "€";
+  const simbolo = simboloDeMoneda(local?.currency);
   const nombre = datos.landing.displayName?.trim() || datos.landing.name;
   const tt = (clave: string, valores?: Record<string, string | number>) => t(clave, valores);
 
