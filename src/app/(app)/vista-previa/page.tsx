@@ -12,10 +12,11 @@ import { idiomaActual } from "@/i18n/actual";
 import { tarjetaDelClubParaLanding } from "@/lib/club/landing";
 import { landingTraducida } from "@/lib/traduccion/contenido";
 import { requireUser } from "@/lib/session";
+import { vistaPrevia } from "@/lib/vista-previa";
 
 export async function generateMetadata() {
   const t = await getTranslations("VistaPrevia");
-  return { title: t("titulo"), robots: { index: false, follow: false } };
+  return { title: t("titulo"), robots: { index: false, follow: false }, ...vistaPrevia("banner") };
 }
 export const dynamic = "force-dynamic";
 

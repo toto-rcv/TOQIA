@@ -9,6 +9,7 @@ import { getPathname } from "@/i18n/navegacion";
 import { IDIOMAS, type Idioma } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 import { sitioUrl } from "@/lib/utils";
+import { vistaPrevia } from "@/lib/vista-previa";
 
 /**
  * El layout raíz del sitio comercial. Ver la nota en `(app)/layout.tsx` sobre
@@ -79,6 +80,8 @@ export async function generateMetadata({
     icons: {
       icon: "/marca/toqia-isotipo.webp",
     },
+    // Vista previa al compartir: el logo (Inicio y Club la completan con su texto).
+    ...vistaPrevia("logo"),
     alternates: {
       canonical: `${base}${getPathname({ href: "/", locale: locale as Idioma })}`,
       languages: { ...alternates, "x-default": `${base}/` },

@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Pagina404 } from "@/components/sitio-nuevo/pagina-404";
+import { vistaPrevia } from "@/lib/vista-previa";
 
 /**
  * El 404 de cualquier URL que no existe fuera del sitio (`/hola`, `/pt`…).
@@ -17,7 +18,7 @@ import { Pagina404 } from "@/components/sitio-nuevo/pagina-404";
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Sitio404");
-  return { title: t("metaTitulo"), robots: { index: false } };
+  return { title: t("metaTitulo"), robots: { index: false }, ...vistaPrevia("logo") };
 }
 
 export default async function NoEncontradaGlobal() {

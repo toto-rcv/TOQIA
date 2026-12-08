@@ -1,18 +1,24 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 
 import { TriangleAlert } from "lucide-react";
 
 import { SignOutButton } from "@/components/admin/sign-out-button";
+import { metadatosDeEmpresa } from "@/components/sitio-nuevo/metadatos";
 import { SelectorIdioma } from "@/components/landing/selector-idioma";
 import { esRestauranteSinCuenta, getSessionUser, homeForRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { LoginForm } from "./login-form";
 import estilos from "./login.module.css";
 
+/** La pestaña dice "Iniciar sesión"; al compartir el enlace, el banner de empresas. */
 export async function generateMetadata() {
   const t = await getTranslations("Login");
-  return { title: t("titulo"), robots: { index: false, follow: false } };
+  return {
+    ...(await metadatosDeEmpresa(await getLocale(), "/login")),
+    title: t("titulo"),
+    robots: { index: false, follow: false },
+  };
 }
 export const dynamic = "force-dynamic";
 

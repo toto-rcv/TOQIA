@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { metadatosDeEmpresa } from "@/components/sitio-nuevo/metadatos";
 import { getLocationById } from "@/db/queries/locations";
 import { dispositivoActual, empleadoDelTurno } from "@/lib/club/caja";
 import { reglaDelSello } from "@/lib/club/programa";
@@ -12,7 +13,11 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("ClubCaja");
-  return { title: t("titulo"), robots: { index: false, follow: false } };
+  return {
+    ...(await metadatosDeEmpresa(await getLocale(), "/validar")),
+    title: t("titulo"),
+    robots: { index: false, follow: false },
+  };
 }
 
 /**

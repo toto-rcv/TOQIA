@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { vistaPrevia } from "@/lib/vista-previa";
 import { PanelShell } from "@/components/layout/panel-shell";
 import { requireAdmin } from "@/lib/session";
 
@@ -7,7 +8,8 @@ export const dynamic = "force-dynamic";
 import type { NavItem } from "@/components/layout/panel-shell";
 
 /** El panel de Toqia: nunca en un buscador. */
-export const metadata = { robots: { index: false, follow: false } };
+// Al compartir un enlace del panel sale el banner de empresas (lib/vista-previa.ts).
+export const metadata = { robots: { index: false, follow: false }, ...vistaPrevia("banner") };
 
 /**
  * Panel de administración.

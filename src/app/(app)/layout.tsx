@@ -9,7 +9,7 @@ import "@fontsource/anton/latin-400.css";
 import "../globals.css";
 
 import { SCRIPT_TEMA } from "@/lib/tema";
-import { sitioUrl } from "@/lib/utils";
+import { urlPublica, vistaPrevia } from "@/lib/vista-previa";
 
 /**
  * El layout de todo lo que no es el sitio comercial: los tres paneles, el
@@ -30,7 +30,10 @@ export const metadata: Metadata = {
   // `template` deja que cada página ponga solo su nombre. El `default` es para
   // las pocas pantallas de esta mitad que no declaran título propio.
   title: { default: "Toqia", template: "%s · Toqia" },
-  metadataBase: new URL(sitioUrl()),
+  metadataBase: new URL(urlPublica()),
+  // Vista previa al compartir: el logo, salvo en las páginas de empresas, que
+  // ponen el banner (ver lib/vista-previa.ts).
+  ...vistaPrevia("logo"),
   icons: {
     icon: "/marca/toqia-isotipo.webp",
   },
