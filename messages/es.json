@@ -1941,7 +1941,8 @@
       "inicioDescripcion": "Consigue más reseñas, fideliza a tus clientes y simplifica la gestión de tu negocio. Todo desde una sola plataforma.",
       "clubTitulo": "TOQIA Club | Convierte visitas en nuevas oportunidades",
       "clubDescripcion": "Fidelización digital para negocios locales. Prueba los sellos y recompensas sin instalar una app. Incluido en el ecosistema TOQIA.",
-      "imagenAlt": "TOQIA: Que te descubran. Que te elijan. Que vuelvan."
+      "imagenAlt": "TOQIA: Que te descubran. Que te elijan. Que vuelvan.",
+      "imagenLogoAlt": "TOQIA. Tu negocio a un toque."
     },
     "nav": {
       "principal": "Principal",

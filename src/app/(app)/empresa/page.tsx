@@ -1,11 +1,16 @@
-import { getTranslations } from "next-intl/server";
+import { headers } from "next/headers";
+import { getLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
 
+import {
+  esLectorDeVistaPrevia,
+  metadatosDeEmpresa,
+} from "@/components/sitio-nuevo/metadatos";
 import { getSessionUser, homeForRole } from "@/lib/session";
 
+/** Título, descripción e imagen (el banner) al compartir toqia.es/empresa. */
 export async function generateMetadata() {
-  const t = await getTranslations("Login");
-  return { title: t("acceso"), robots: { index: false } };
+  return metadatosDeEmpresa(await getLocale());
 }
 export const dynamic = "force-dynamic";
 
@@ -19,6 +24,18 @@ export const dynamic = "force-dynamic";
  * formulario de login no necesita saber nada de roles.
  */
 export default async function Empresa() {
+  // WhatsApp, Facebook, Telegram… no tienen sesión: con el redirect de abajo
+  // irían a /login y la vista previa saldría sin imagen. A ellos se les
+  // responde la página tal cual, con sus etiquetas de vista previa.
+  if (esLectorDeVistaPrevia((await headers()).get("user-agent"))) {
+    return (
+      <main style={{ padding: 32, fontFamily: "sans-serif" }}>
+        <h1>TOQIA</h1>
+        <a href="/login">Entrar</a>
+      </main>
+    );
+  }
+
   const user = await getSessionUser();
   if (!user) redirect("/login");
   redirect(homeForRole(user.role));
