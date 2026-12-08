@@ -1700,10 +1700,11 @@
   },
   "SitioComun": {
     "meta": {
-      "inicioTitulo": "TOQIA | Connetti, semplifica e fidelizza la tua attività",
-      "inicioDescripcion": "Una piattaforma per attività locali: informazioni digitali, recensioni, fidelizzazione e analisi. Un team che ti accompagna. 29,90 € al mese + IVA.",
+      "inicioTitulo": "TOQIA | La tua attività a portata di tocco",
+      "inicioDescripcion": "Ottieni più recensioni, fidelizza i tuoi clienti e semplifica la gestione della tua attività. Tutto da un'unica piattaforma.",
       "clubTitulo": "TOQIA Club | Trasforma le visite in nuove opportunità",
-      "clubDescripcion": "Fidelizzazione digitale per attività locali. Prova timbri e premi senza installare un'app. Incluso nell'ecosistema TOQIA."
+      "clubDescripcion": "Fidelizzazione digitale per attività locali. Prova timbri e premi senza installare un'app. Incluso nell'ecosistema TOQIA.",
+      "imagenAlt": "TOQIA: Fatti scoprire. Fatti scegliere. Falli tornare."
     },
     "nav": {
       "principal": "Principale",

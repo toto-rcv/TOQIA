@@ -1937,10 +1937,11 @@
   },
   "SitioComun": {
     "meta": {
-      "inicioTitulo": "TOQIA | Connect, streamline and build loyalty for your business",
-      "inicioDescripcion": "A platform for local businesses: digital information, reviews, loyalty and analytics. A team by your side. €29.90 a month + VAT.",
+      "inicioTitulo": "TOQIA | Your business, one tap away",
+      "inicioDescripcion": "Get more reviews, build customer loyalty and simplify how you run your business. All from a single platform.",
       "clubTitulo": "TOQIA Club | Turn visits into new opportunities",
-      "clubDescripcion": "Digital loyalty for local businesses. Try stamps and rewards without installing an app. Included in the TOQIA ecosystem."
+      "clubDescripcion": "Digital loyalty for local businesses. Try stamps and rewards without installing an app. Included in the TOQIA ecosystem.",
+      "imagenAlt": "TOQIA: Get discovered. Get chosen. Get them back."
     },
     "nav": {
       "principal": "Main",

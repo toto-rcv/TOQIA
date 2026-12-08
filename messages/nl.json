@@ -1700,10 +1700,11 @@
   },
   "SitioComun": {
     "meta": {
-      "inicioTitulo": "TOQIA | Verbind, versnel en bind klanten aan je zaak",
-      "inicioDescripcion": "Een platform voor lokale ondernemers: digitale informatie, reviews, klantenbinding en analyse. Een team dat je begeleidt. € 29,90 per maand excl. btw.",
+      "inicioTitulo": "TOQIA | Je zaak met één tik",
+      "inicioDescripcion": "Krijg meer reviews, bind je klanten en vereenvoudig het beheer van je zaak. Alles vanuit één platform.",
       "clubTitulo": "TOQIA Club | Maak van bezoeken nieuwe kansen",
-      "clubDescripcion": "Digitale klantenbinding voor lokale ondernemers. Probeer stempels en beloningen zonder een app te installeren. Inbegrepen in het TOQIA-ecosysteem."
+      "clubDescripcion": "Digitale klantenbinding voor lokale ondernemers. Probeer stempels en beloningen zonder een app te installeren. Inbegrepen in het TOQIA-ecosysteem.",
+      "imagenAlt": "TOQIA: Word ontdekt. Word gekozen. Laat ze terugkomen."
     },
     "nav": {
       "principal": "Hoofdmenu",

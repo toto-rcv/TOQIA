@@ -1700,10 +1700,11 @@
   },
   "SitioComun": {
     "meta": {
-      "inicioTitulo": "TOQIA | Connectez, simplifiez et fidélisez votre commerce",
-      "inicioDescripcion": "Une plateforme pour les commerces de proximité : informations numériques, avis, fidélisation et analyse. Une équipe qui vous accompagne. 29,90 € par mois HT.",
+      "inicioTitulo": "TOQIA | Votre commerce en un geste",
+      "inicioDescripcion": "Obtenez plus d'avis, fidélisez vos clients et simplifiez la gestion de votre commerce. Le tout depuis une seule plateforme.",
       "clubTitulo": "TOQIA Club | Transformez les visites en nouvelles opportunités",
-      "clubDescripcion": "Fidélisation numérique pour les commerces de proximité. Essayez tampons et récompenses sans installer d'application. Inclus dans l'écosystème TOQIA."
+      "clubDescripcion": "Fidélisation numérique pour les commerces de proximité. Essayez tampons et récompenses sans installer d'application. Inclus dans l'écosystème TOQIA.",
+      "imagenAlt": "TOQIA : Faites-vous découvrir. Faites-vous choisir. Faites-les revenir."
     },
     "nav": {
       "principal": "Principal",

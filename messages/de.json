@@ -1700,10 +1700,11 @@
   },
   "SitioComun": {
     "meta": {
-      "inicioTitulo": "TOQIA | Verbinden, vereinfachen und Kunden binden",
-      "inicioDescripcion": "Eine Plattform für lokale Betriebe: digitale Informationen, Bewertungen, Kundenbindung und Analyse. Ein Team an Ihrer Seite. 29,90 € pro Monat zzgl. MwSt.",
+      "inicioTitulo": "TOQIA | Ihr Geschäft, nur einen Tipp entfernt",
+      "inicioDescripcion": "Mehr Bewertungen, treue Kunden und eine einfachere Verwaltung Ihres Betriebs. Alles auf einer einzigen Plattform.",
       "clubTitulo": "TOQIA Club | Aus Besuchen neue Chancen machen",
-      "clubDescripcion": "Digitale Kundenbindung für lokale Betriebe. Testen Sie Stempel und Prämien, ohne eine App zu installieren. Im TOQIA-Ökosystem inklusive."
+      "clubDescripcion": "Digitale Kundenbindung für lokale Betriebe. Testen Sie Stempel und Prämien, ohne eine App zu installieren. Im TOQIA-Ökosystem inklusive.",
+      "imagenAlt": "TOQIA: Entdeckt werden. Gewählt werden. Wiederkommen lassen."
     },
     "nav": {
       "principal": "Hauptnavigation",
