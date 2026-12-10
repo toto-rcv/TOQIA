@@ -222,6 +222,7 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
   const welcomeTitle = readString(formData.get("welcomeTitle"));
   const closingMessage = readString(formData.get("closingMessage"));
   const menuButtonLabel = readString(formData.get("menuButtonLabel"));
+  const menuButtonSub = readString(formData.get("menuButtonSub"));
   const menuButtonIcon = normalizeMenuIcon(readString(formData.get("menuButtonIcon")));
   const currency = readString(formData.get("currency")) || "€";
 
@@ -314,6 +315,7 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
     [welcomeTitle, "tituloResena", 200],
     [closingMessage, "mensajeCierre", 200],
     [menuButtonLabel, "textoBotonCarta", 40],
+    [menuButtonSub, "subtituloBotonCarta", 60],
     [hoursNote, "notaHorarios", 300],
     [wifiSsid, "redWifi", 100],
     [wifiPassword, "claveWifi", 100],
@@ -399,6 +401,7 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
         currency,
         menuMode,
         menuButtonLabel: vacioANull(menuButtonLabel),
+        menuButtonSub: vacioANull(menuButtonSub),
         menuButtonIcon,
         // Sin bloques va null y no un array vacío: `[]` en la columna JSON
         // haría que un local que borró todos sus horarios se lea distinto de
@@ -428,6 +431,7 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
       welcomeTitle: vacioANull(welcomeTitle),
       closingMessage: vacioANull(closingMessage),
       menuButtonLabel: vacioANull(menuButtonLabel),
+      menuButtonSub: vacioANull(menuButtonSub),
       hoursNote: vacioANull(hoursNote),
       wifiNote: vacioANull(wifiNote),
       // Los títulos y los días de cada bloque de horarios también se traducen

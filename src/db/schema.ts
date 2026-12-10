@@ -166,6 +166,10 @@ export const locations = mysqlTable(
        existen. Además deja a Toqia salir de gastronomía sin tocar código: un
        comercio pone "Catálogo", una peluquería "Lista de precios". */
     menuButtonLabel: varchar("menu_button_label", { length: 40 }),
+    /* La línea chica debajo del botón de la carta. Vacío = "Nuestra carta",
+       por la misma razón que el texto del botón: un comercio que lo llamó
+       "Catálogo" no quiere que abajo siga diciendo "Nuestra carta". */
+    menuButtonSub: varchar("menu_button_sub", { length: 60 }),
     /* Ícono del botón que abre la carta, un id del mismo catálogo que las
        categorías del menú (ver `lib/menu-icons.ts`). Nulo = usar el ícono de
        siempre (cubiertos cruzados): así un local que ya existía no pierde su

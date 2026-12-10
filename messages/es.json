@@ -662,7 +662,10 @@
     "wifiPassword": "Contraseña",
     "wifiPasswordPlaceholder": "la clave de la red",
     "wifiPasswordHint": "Si la red es abierta, déjala vacía. Ojo: la ve cualquiera que escanee.",
-    "wifiNotePlaceholder": "Disponible en todo el local."
+    "wifiNotePlaceholder": "Disponible en todo el local.",
+    "subtituloBotonCarta": "Texto de abajo del botón",
+    "subMenuDefecto": "Nuestra carta",
+    "subtituloBotonCartaHint": "La línea chica que va debajo: “Nuestros precios”, “Todo el catálogo”, “Servicios y tarifas”. Si lo dejas vacío dice <defecto>Nuestra carta</defecto>. Hasta 60 caracteres, mejor corto."
   },
   "Archivos": {
     "quitar": "Quitar",
@@ -801,7 +804,8 @@
     "notaHorarios": "La aclaración de los horarios",
     "redWifi": "El nombre de la red Wi-Fi",
     "claveWifi": "La contraseña del Wi-Fi",
-    "notaWifi": "La aclaración del Wi-Fi"
+    "notaWifi": "La aclaración del Wi-Fi",
+    "subtituloBotonCarta": "El texto de abajo del botón del catálogo"
   },
   "Errores": {
     "campoVacio": "{campo} no puede estar vacío.",

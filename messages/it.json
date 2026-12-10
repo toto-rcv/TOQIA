@@ -662,7 +662,10 @@
     "wifiPassword": "Password",
     "wifiPasswordPlaceholder": "la chiave della rete",
     "wifiPasswordHint": "Se la rete è aperta, lasciala vuota. Attenzione: la vede chiunque scansioni.",
-    "wifiNotePlaceholder": "Disponibile in tutto il locale."
+    "wifiNotePlaceholder": "Disponibile in tutto il locale.",
+    "subtituloBotonCarta": "Testo sotto il pulsante",
+    "subMenuDefecto": "Il nostro menu",
+    "subtituloBotonCartaHint": "La riga piccola sotto: “I nostri prezzi”, “Tutto il catalogo”, “Servizi e tariffe”. Se lo lasci vuoto dice <defecto>Il nostro menu</defecto>. Fino a 60 caratteri, meglio corto."
   },
   "Archivos": {
     "quitar": "Rimuovi",
@@ -801,7 +804,8 @@
     "notaHorarios": "La nota degli orari",
     "redWifi": "Il nome della rete Wi-Fi",
     "claveWifi": "La password del Wi-Fi",
-    "notaWifi": "La nota del Wi-Fi"
+    "notaWifi": "La nota del Wi-Fi",
+    "subtituloBotonCarta": "Il testo sotto il pulsante del catalogo"
   },
   "Errores": {
     "campoVacio": "{campo} non può essere vuoto.",

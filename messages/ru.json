@@ -662,7 +662,10 @@
     "wifiPassword": "Пароль",
     "wifiPasswordPlaceholder": "ключ сети",
     "wifiPasswordHint": "Если сеть открытая, оставьте пустым. Учтите: его увидит каждый, кто отсканирует.",
-    "wifiNotePlaceholder": "Доступен по всему заведению."
+    "wifiNotePlaceholder": "Доступен по всему заведению.",
+    "subtituloBotonCarta": "Текст под кнопкой",
+    "subMenuDefecto": "Наше меню",
+    "subtituloBotonCartaHint": "Маленькая строка под кнопкой: «Наши цены», «Весь каталог», «Услуги и тарифы». Если оставить пустым, будет <defecto>Наше меню</defecto>. До 60 символов, лучше коротко."
   },
   "Archivos": {
     "quitar": "Убрать",
@@ -801,7 +804,8 @@
     "notaHorarios": "Примечание к часам работы",
     "redWifi": "Название сети Wi-Fi",
     "claveWifi": "Пароль от Wi-Fi",
-    "notaWifi": "Примечание к Wi-Fi"
+    "notaWifi": "Примечание к Wi-Fi",
+    "subtituloBotonCarta": "Текст под кнопкой каталога"
   },
   "Errores": {
     "campoVacio": "Поле «{campo}» не может быть пустым.",

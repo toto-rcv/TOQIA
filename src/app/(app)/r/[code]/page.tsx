@@ -16,6 +16,7 @@ import {
 import { idiomaActual } from "@/i18n/actual";
 import { PARAM_CAMBIO_DE_IDIOMA } from "@/i18n/locales";
 import { recordScan } from "@/lib/scan-logger";
+import { esLectorDeVistaPrevia } from "@/lib/vista-previa";
 import { landingTraducida } from "@/lib/traduccion/contenido";
 import { safeUrl } from "@/lib/url";
 
@@ -94,7 +95,11 @@ export default async function LandingPage({
 
   const requestHeaders = await headers();
   const idioma = await idiomaActual();
-  const token = vueltaDelSelector
+  // WhatsApp, Facebook, Telegram… leen la página para armar la vista previa
+  // del enlace cuando alguien lo comparte. No es una persona escaneando: no
+  // se cuenta en las estadísticas del local.
+  const esVistaPrevia = esLectorDeVistaPrevia(requestHeaders.get("user-agent"));
+  const token = vueltaDelSelector || esVistaPrevia
     ? null
     : await recordScan({
         braceletId: resolved.braceletId,

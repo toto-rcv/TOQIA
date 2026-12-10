@@ -131,6 +131,7 @@ export async function traducirTodoElContenido(): Promise<ResultadoBackfill> {
         welcomeTitle: locations.welcomeTitle,
         closingMessage: locations.closingMessage,
         menuButtonLabel: locations.menuButtonLabel,
+        menuButtonSub: locations.menuButtonSub,
         // Sin estos dos, `traducirYGuardar` los daba por vacíos y borraba sus
         // traducciones cada vez que se corría el backfill.
         hoursNote: locations.hoursNote,

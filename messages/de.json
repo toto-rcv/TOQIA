@@ -662,7 +662,10 @@
     "wifiPassword": "Passwort",
     "wifiPasswordPlaceholder": "der Netzwerkschlüssel",
     "wifiPasswordHint": "Bei offenem Netz leer lassen. Achtung: Wer scannt, sieht es.",
-    "wifiNotePlaceholder": "Im ganzen Lokal verfügbar."
+    "wifiNotePlaceholder": "Im ganzen Lokal verfügbar.",
+    "subtituloBotonCarta": "Text unter dem Button",
+    "subMenuDefecto": "Unsere Karte",
+    "subtituloBotonCartaHint": "Die kleine Zeile darunter: „Unsere Preise“, „Ganzer Katalog“, „Leistungen und Preise“. Leer steht dort <defecto>Unsere Karte</defecto>. Bis zu 60 Zeichen, lieber kurz."
   },
   "Archivos": {
     "quitar": "Entfernen",
@@ -801,7 +804,8 @@
     "notaHorarios": "Der Hinweis zu den Öffnungszeiten",
     "redWifi": "Der Name des WLAN-Netzwerks",
     "claveWifi": "Das WLAN-Passwort",
-    "notaWifi": "Der WLAN-Hinweis"
+    "notaWifi": "Der WLAN-Hinweis",
+    "subtituloBotonCarta": "Der Text unter dem Katalog-Button"
   },
   "Errores": {
     "campoVacio": "{campo} darf nicht leer sein.",

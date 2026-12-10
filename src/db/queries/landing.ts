@@ -42,6 +42,7 @@ export type ResolvedBracelet = {
     menuHeaderImageUrl: string | null;
     menuMode: string;
     menuButtonLabel: string | null;
+    menuButtonSub: string | null;
     menuButtonIcon: string | null;
     hoursBlocks: BloqueDeHorario[] | null;
     hoursNote: string | null;
@@ -89,6 +90,7 @@ export async function resolveBraceletByCode(
       menuHeaderImageUrl: locations.menuHeaderImageUrl,
       menuMode: locations.menuMode,
       menuButtonLabel: locations.menuButtonLabel,
+      menuButtonSub: locations.menuButtonSub,
       menuButtonIcon: locations.menuButtonIcon,
       hoursBlocks: locations.hoursBlocks,
       hoursNote: locations.hoursNote,
@@ -137,6 +139,7 @@ export async function resolveBraceletByCode(
       menuHeaderImageUrl: row.menuHeaderImageUrl,
       menuMode: row.menuMode,
       menuButtonLabel: row.menuButtonLabel,
+      menuButtonSub: row.menuButtonSub,
       menuButtonIcon: row.menuButtonIcon,
       hoursBlocks: row.hoursBlocks,
       hoursNote: row.hoursNote,

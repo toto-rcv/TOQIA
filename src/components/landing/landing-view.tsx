@@ -63,6 +63,8 @@ export type LandingData = {
   menuMode: string;
   /** Qué dice el botón que abre la carta. Vacío = "Ver menú". */
   menuButtonLabel: string | null;
+  /** La línea de abajo del botón. Vacío = "Nuestra carta". */
+  menuButtonSub?: string | null;
   /** Id del catálogo de íconos (`lib/menu-icons.ts`). Nulo = cubiertos cruzados. */
   menuButtonIcon: string | null;
   /** Bloques de horarios. Sin ninguno, el botón de horarios no aparece. */
@@ -241,7 +243,8 @@ export async function LandingView({
         mensajesEs.Accesos.menu,
         ta("menu")
       ),
-      sub: ta("menuSub"),
+      // La línea de abajo también: "Nuestros precios", "Todo el catálogo"…
+      sub: textoDelLocal(landing.menuButtonSub, mensajesEs.Accesos.menuSub, ta("menuSub")),
       icon: (
         <MenuIcon
           name={landing.menuButtonIcon ?? "cubiertos"}

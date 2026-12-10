@@ -60,6 +60,7 @@ export const CAMPOS_TRADUCIBLES = {
     "welcomeTitle",
     "closingMessage",
     "menuButtonLabel",
+    "menuButtonSub",
     // Las aclaraciones de los paneles: frases sueltas, como el mensaje de
     // cierre. Los bloques de horarios en sí quedan afuera — viven dentro de
     // una columna JSON y este mecanismo superpone campos de texto sueltos,

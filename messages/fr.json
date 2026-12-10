@@ -662,7 +662,10 @@
     "wifiPassword": "Mot de passe",
     "wifiPasswordPlaceholder": "la clé du réseau",
     "wifiPasswordHint": "Laissez vide si le réseau est ouvert. Attention : toute personne qui scanne le voit.",
-    "wifiNotePlaceholder": "Disponible dans tout l'établissement."
+    "wifiNotePlaceholder": "Disponible dans tout l'établissement.",
+    "subtituloBotonCarta": "Texte sous le bouton",
+    "subMenuDefecto": "Notre carte",
+    "subtituloBotonCartaHint": "La petite ligne en dessous : « Nos prix », « Tout le catalogue », « Services et tarifs ». Vide, il affiche <defecto>Notre carte</defecto>. Jusqu'à 60 caractères, le plus court est le mieux."
   },
   "Archivos": {
     "quitar": "Retirer",
@@ -801,7 +804,8 @@
     "notaHorarios": "La précision des horaires",
     "redWifi": "Le nom du réseau Wi-Fi",
     "claveWifi": "Le mot de passe du Wi-Fi",
-    "notaWifi": "La précision du Wi-Fi"
+    "notaWifi": "La précision du Wi-Fi",
+    "subtituloBotonCarta": "Le texte sous le bouton du catalogue"
   },
   "Errores": {
     "campoVacio": "{campo} ne peut pas être vide.",

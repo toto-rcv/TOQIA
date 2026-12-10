@@ -662,7 +662,10 @@
     "wifiPassword": "Password",
     "wifiPasswordPlaceholder": "the network key",
     "wifiPasswordHint": "Leave it empty if the network is open. Keep in mind anyone who scans can see it.",
-    "wifiNotePlaceholder": "Available throughout the venue."
+    "wifiNotePlaceholder": "Available throughout the venue.",
+    "subtituloBotonCarta": "Text below the button",
+    "subMenuDefecto": "Our menu",
+    "subtituloBotonCartaHint": "The small line underneath: “Our prices”, “Full catalogue”, “Services and rates”. Leave it empty and it says <defecto>Our menu</defecto>. Up to 60 characters; shorter is better."
   },
   "Archivos": {
     "quitar": "Remove",
@@ -801,7 +804,8 @@
     "notaHorarios": "The opening hours note",
     "redWifi": "The Wi-Fi network name",
     "claveWifi": "The Wi-Fi password",
-    "notaWifi": "The Wi-Fi note"
+    "notaWifi": "The Wi-Fi note",
+    "subtituloBotonCarta": "The text below the catalogue button"
   },
   "Errores": {
     "campoVacio": "{campo} cannot be empty.",

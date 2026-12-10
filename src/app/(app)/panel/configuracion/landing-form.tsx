@@ -39,6 +39,7 @@ type Location = {
   closingImageUrl: string | null;
   menuMode: string;
   menuButtonLabel: string | null;
+  menuButtonSub: string | null;
   menuButtonIcon: string | null;
   currency: string;
   hoursBlocks: BloqueDeHorario[] | null;
@@ -225,6 +226,7 @@ export function LandingForm({
 
       <SelectorDeCarta
         etiquetaInicial={location.menuButtonLabel ?? ""}
+        subtituloInicial={location.menuButtonSub ?? ""}
         iconoInicial={location.menuButtonIcon}
         modoInicial={location.menuMode === "pdf" ? "pdf" : "toqia"}
         pdfActual={location.menuUrl}
@@ -526,12 +528,14 @@ function BloqueDeHorarios({
  */
 function SelectorDeCarta({
   etiquetaInicial,
+  subtituloInicial,
   iconoInicial,
   modoInicial,
   pdfActual,
   tieneCartaToqia,
 }: {
   etiquetaInicial: string;
+  subtituloInicial: string;
   iconoInicial: string | null;
   modoInicial: "toqia" | "pdf";
   pdfActual: string | null;
@@ -571,6 +575,25 @@ function SelectorDeCarta({
           />
           <p className="text-[11px] leading-relaxed text-ex-text-muted">
             {t.rich("textoBotonCartaHint", {
+              defecto: (chunks) => (
+                <span className="font-medium text-ex-text">{chunks}</span>
+              ),
+            })}
+          </p>
+        </div>
+
+        <div className="mt-4 space-y-1.5">
+          <Label htmlFor="menuButtonSub">{t("subtituloBotonCarta")}</Label>
+          <Input
+            id="menuButtonSub"
+            name="menuButtonSub"
+            defaultValue={subtituloInicial}
+            maxLength={60}
+            placeholder={t("subMenuDefecto")}
+            autoComplete="off"
+          />
+          <p className="text-[11px] leading-relaxed text-ex-text-muted">
+            {t.rich("subtituloBotonCartaHint", {
               defecto: (chunks) => (
                 <span className="font-medium text-ex-text">{chunks}</span>
               ),

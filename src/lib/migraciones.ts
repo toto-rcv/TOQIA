@@ -397,6 +397,7 @@ async function agregarColumnas(ctx: Contexto) {
     ["locations", "currency_color", "varchar(7)"],
     ["menu_items", "allergens", "json"],
     ["locations", "menu_button_label", "varchar(40)"],
+    ["locations", "menu_button_sub", "varchar(60)"],
     ["locations", "menu_button_icon", "varchar(40)"],
     ["accounts", "business_type", "varchar(60)"],
     ["locations", "hours_blocks", "json"],
