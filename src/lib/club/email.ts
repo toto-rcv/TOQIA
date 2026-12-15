@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 
 import { esIdioma, IDIOMA_POR_DEFECTO } from "@/i18n/locales";
 import { env } from "@/lib/env";
+import { esFormatoDeEmailSeguro } from "@/lib/formato-email";
 
 /**
  * Los correos del Club. Solo tres, y ninguno es publicidad: el código para
@@ -162,6 +163,12 @@ async function enviarPorBrevo(apiKey: string, correo: Correo): Promise<boolean> 
 }
 
 export async function enviarCorreo(correo: Correo): Promise<boolean> {
+  // Última barrera: nunca se le pasa a nodemailer (ni a Brevo) una dirección
+  // con partes que pueda leer como nombre o comentario. Ver formato-email.ts.
+  if (!esFormatoDeEmailSeguro(correo.para)) {
+    console.error("[club] Se descartó un email a una dirección con formato no válido.");
+    return false;
+  }
   const smtp = configSmtp();
   if (smtp) return enviarPorSmtp(smtp, correo);
 

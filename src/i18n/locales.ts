@@ -62,12 +62,21 @@ export function esIdioma(valor: string | undefined | null): valor is Idioma {
  * `Accept-Language` viene como "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7". Se
  * ordena por el peso `q` y se descartan los de peso 0, que significan
  * explícitamente "este no".
+ *
+ * Solo se miran los primeros 1000 caracteres y las primeras 20 etiquetas: un
+ * navegador real manda muchas menos, y un header gigante armado a mano no
+ * tiene que poder hacer trabajar de más al servidor.
  */
+const LARGO_MAXIMO_DEL_HEADER = 1000;
+const ETIQUETAS_MAXIMAS = 20;
+
 function idiomasPedidos(header: string | null): string[] {
   if (!header) return [];
 
   return header
+    .slice(0, LARGO_MAXIMO_DEL_HEADER)
     .split(",")
+    .slice(0, ETIQUETAS_MAXIMAS)
     .map((parte) => {
       const [etiqueta, ...parametros] = parte.trim().split(";");
       const q = parametros.find((p) => p.trim().startsWith("q="));

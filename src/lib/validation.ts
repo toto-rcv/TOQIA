@@ -15,6 +15,8 @@
  * también dos diálogos del admin, que son componentes cliente.
  */
 
+import { esFormatoDeEmailSeguro } from "@/lib/formato-email";
+
 export type ErrorDeValidacion = {
   /** Clave dentro del espacio `Errores`. */
   clave: string;
@@ -169,12 +171,12 @@ export function validateSubscriptionStatus(
   return null;
 }
 
-/** Email con una validación deliberadamente laxa: la real la hace el login. */
+/** Email: el formato seguro de `formato-email.ts`; si la cuenta existe lo decide el login. */
 export function validateEmail(value: string): ErrorDeValidacion | null {
   const trimmed = value.trim();
   if (trimmed === "") return { clave: "emailVacio" };
   if (trimmed.length > 255) return { clave: "emailLargo" };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+  if (!esFormatoDeEmailSeguro(trimmed)) {
     return { clave: "emailFormato" };
   }
   return null;

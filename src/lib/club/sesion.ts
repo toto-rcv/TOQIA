@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { clubMembers, clubSessions, db } from "@/db";
 import { env } from "@/lib/env";
 import { sha256, tokenAleatorio } from "./cripto";
+import { esFormatoDeEmailSeguro } from "@/lib/formato-email";
 
 /**
  * La sesión del cliente del Club.
@@ -31,7 +32,7 @@ export function normalizarEmail(valor: string): string {
 }
 
 export function esEmailValido(valor: string): boolean {
-  return valor.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor);
+  return esFormatoDeEmailSeguro(valor);
 }
 
 async function filaDeSesion(token: string) {
