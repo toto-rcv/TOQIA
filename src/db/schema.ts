@@ -135,6 +135,9 @@ export const locations = mysqlTable(
     instagramUrl: text("instagram_url"),
     // Solo dígitos con código de país, sin + ni espacios: 5491133334444
     whatsappPhone: varchar("whatsapp_phone", { length: 32 }),
+    // Lo que aparece escrito al abrir el WhatsApp desde la landing. Vacío = el
+    // chat se abre sin texto. No se traduce: lo lee el local, no el cliente.
+    whatsappMessage: varchar("whatsapp_message", { length: 300 }),
     websiteUrl: text("website_url"),
     menuUrl: text("menu_url"),
     address: varchar("address", { length: 500 }),
@@ -147,6 +150,10 @@ export const locations = mysqlTable(
     phone: varchar("phone", { length: 32 }),
     // Reservas: link a la plataforma que use el local.
     reservationUrl: text("reservation_url"),
+    // Si la landing muestra el botón "Reservar". Sin valor (los locales de
+    // antes) vale lo de siempre menos el atajo automático: se muestra solo si
+    // cargaron un link de reservas. Ya no aparece solo por tener WhatsApp.
+    showReservations: boolean("show_reservations"),
 
     // Textos de la página. Tienen valores por defecto en el render, así que
     // un local recién dado de alta ya muestra algo coherente.

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  List,
   Activity,
   BarChart3,
   Building2,
@@ -16,7 +17,6 @@ import {
   Store,
   UserRound,
   Users,
-  UtensilsCrossed,
   X,
 } from "lucide-react";
 import * as React from "react";
@@ -43,7 +43,8 @@ const ICONOS = {
   pulseras: Nfc,
   camareros: Users,
   escaneos: Activity,
-  carta: UtensilsCrossed,
+  // Tres rayitas: sirve para cualquier rubro, no solo gastronomía.
+  carta: List,
   pagina: Store,
   cuentas: Building2,
   locales: LayoutGrid,

@@ -27,10 +27,12 @@ type Location = {
   googleReviewUrl: string | null;
   instagramUrl: string | null;
   whatsappPhone: string | null;
+  whatsappMessage: string | null;
   phone: string | null;
   websiteUrl: string | null;
   menuUrl: string | null;
   reservationUrl: string | null;
+  showReservations: boolean | null;
   address: string | null;
   mapsUrl: string | null;
   welcomeKicker: string | null;
@@ -189,6 +191,17 @@ export function LandingForm({
           mono
           hint={t("whatsappPhoneHint")}
         />
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="whatsappMessage">{t("mensajeWhatsapp")}</Label>
+          <Input
+            id="whatsappMessage"
+            name="whatsappMessage"
+            defaultValue={location.whatsappMessage ?? ""}
+            maxLength={300}
+            placeholder={t("mensajeWhatsappEjemplo")}
+          />
+          <p className="text-[11px] text-ex-text-muted">{t("mensajeWhatsappHint")}</p>
+        </div>
         <Campo
           id="phone"
           name="phone"
@@ -206,6 +219,24 @@ export function LandingForm({
           mono
           hint={t("reservationUrlHint")}
         />
+        <div className="sm:col-span-2">
+          <input type="hidden" name="showReservationsEnForm" value="1" />
+          <label className="flex cursor-pointer items-start gap-3 rounded-control border border-ex-border bg-ex-surface px-3.5 py-3">
+            <input
+              type="checkbox"
+              name="showReservations"
+              value="1"
+              defaultChecked={location.showReservations ?? Boolean(location.reservationUrl?.trim())}
+              className="mt-0.5 size-4 shrink-0 accent-ex-cyan"
+            />
+            <span>
+              <span className="block text-sm font-medium text-ex-text">{t("mostrarReservas")}</span>
+              <span className="mt-0.5 block text-[11px] leading-relaxed text-ex-text-muted">
+                {t("mostrarReservasHint")}
+              </span>
+            </span>
+          </label>
+        </div>
         <Campo
           id="currency"
           name="currency"

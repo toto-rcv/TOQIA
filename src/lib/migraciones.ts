@@ -388,6 +388,8 @@ async function agregarColumnas(ctx: Contexto) {
     ["locations", "cover_image_url", "text"],
     ["locations", "phone", "varchar(32)"],
     ["locations", "reservation_url", "text"],
+    ["locations", "show_reservations", "tinyint(1)"],
+    ["locations", "whatsapp_message", "varchar(300)"],
     ["locations", "welcome_kicker", "varchar(120)"],
     ["locations", "welcome_title", "varchar(200)"],
     ["locations", "closing_message", "varchar(200)"],

@@ -11,7 +11,7 @@ import {
   Nfc,
   Phone,
   TrendingUp,
-  UtensilsCrossed,
+  List,
   Wifi,
   CreditCard,
   type LucideIcon,
@@ -94,7 +94,7 @@ export function GoogleG({ className }: { className?: string }) {
 }
 
 const ICONO_DE_ACCION: Record<Accion, LucideIcon | null> = {
-  carta: UtensilsCrossed,
+  carta: List,
   idioma: Globe,
   wifi: Wifi,
   horarios: Clock,
@@ -197,8 +197,8 @@ export async function ResumenDeNegocio({
           : t("fraseBaja", { pct: formatPct(Math.abs(cambio), locale, 0) });
 
   const partes: string[] = [];
-  if (carta > 0) partes.push(t("fraseCarta", { n: n(carta) }));
-  if (summary.reviewClicks > 0) partes.push(t("fraseGoogle", { n: n(summary.reviewClicks) }));
+  if (carta > 0) partes.push(t("fraseCarta", { n: carta }));
+  if (summary.reviewClicks > 0) partes.push(t("fraseGoogle", { n: summary.reviewClicks }));
   if (extranjero) {
     partes.push(t("fraseIdioma", { idioma: nombreDeIdioma(extranjero.locale, locale) }));
   }
@@ -213,7 +213,7 @@ export async function ResumenDeNegocio({
     pie: React.ReactNode;
   }> = [
     {
-      icono: <UtensilsCrossed className="size-[22px] text-ex-cyan" aria-hidden />,
+      icono: <List className="size-[22px] text-ex-cyan" aria-hidden />,
       valor: acciones.disponible ? n(carta) : "—",
       etiqueta: t("kpiCarta"),
       pie: <Variacion valor={variacion(carta, acciones.previo.carta ?? 0)} />,

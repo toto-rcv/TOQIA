@@ -47,10 +47,14 @@ export type LandingData = {
   googleReviewUrl: string | null;
   instagramUrl: string | null;
   whatsappPhone: string | null;
+  /** El texto que aparece escrito al abrir WhatsApp. Vacío = sin texto. */
+  whatsappMessage?: string | null;
   phone: string | null;
   websiteUrl: string | null;
   menuUrl: string | null;
   reservationUrl: string | null;
+  /** El botón "Reservar". Sin valor: solo si hay link de reservas. */
+  showReservations?: boolean | null;
   address: string | null;
   mapsUrl: string | null;
   welcomeKicker: string | null;
@@ -291,7 +295,7 @@ export async function LandingView({
     },
     {
       evento: "whatsapp",
-      href: whatsappUrl(landing.whatsappPhone),
+      href: whatsappUrl(landing.whatsappPhone, landing.whatsappMessage?.trim() || undefined),
       interno: false,
       title: ta("whatsapp"),
       sub: ta("whatsappSub"),
@@ -306,14 +310,14 @@ export async function LandingView({
       icon: <InstagramIcon className="size-[21px]" monocromo />,
     },
     {
-      // Sin plataforma de reservas propia, va a WhatsApp con el mensaje ya
-      // escrito. Es lo que hace un restaurante chico en la práctica.
+      // Solo si el local lo activó (o, en los de antes, si cargó un link de
+      // reservas). Sin plataforma propia va a WhatsApp con el mensaje de
+      // reserva ya escrito, que es lo que hace un negocio chico en la práctica.
       evento: "reservar",
-      href: reservationUrlFor(
-        landing.reservationUrl,
-        landing.whatsappPhone,
-        ta("mensajeReserva")
-      ),
+      href:
+        landing.showReservations ?? Boolean(safeUrl(landing.reservationUrl))
+          ? reservationUrlFor(landing.reservationUrl, landing.whatsappPhone, ta("mensajeReserva"))
+          : null,
       interno: false,
       title: ta("reservar"),
       sub: ta("reservarSub"),

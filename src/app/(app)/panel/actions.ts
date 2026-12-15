@@ -217,6 +217,13 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
   const tagline = readString(formData.get("tagline"));
   const address = readString(formData.get("address"));
   const whatsappPhone = readString(formData.get("whatsappPhone"));
+  const whatsappMessage = readString(formData.get("whatsappMessage"));
+  // El interruptor de "Reservar": un checkbox no manda nada cuando está
+  // apagado, así que el formulario avisa con un campo oculto que lo incluye.
+  const showReservations =
+    formData.get("showReservationsEnForm") === "1"
+      ? formData.get("showReservations") === "1"
+      : undefined;
   const phone = readString(formData.get("phone"));
   const welcomeKicker = readString(formData.get("welcomeKicker"));
   const welcomeTitle = readString(formData.get("welcomeTitle"));
@@ -316,6 +323,7 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
     [closingMessage, "mensajeCierre", 200],
     [menuButtonLabel, "textoBotonCarta", 40],
     [menuButtonSub, "subtituloBotonCarta", 60],
+    [whatsappMessage, "mensajeWhatsapp", 300],
     [hoursNote, "notaHorarios", 300],
     [wifiSsid, "redWifi", 100],
     [wifiPassword, "claveWifi", 100],
@@ -394,6 +402,8 @@ export async function updateLanding(formData: FormData): Promise<ActionResult> {
         tagline: vacioANull(tagline),
         address: vacioANull(address),
         whatsappPhone: vacioANull(whatsappPhone.replace(/\D/g, "")),
+        whatsappMessage: vacioANull(whatsappMessage),
+        ...(showReservations === undefined ? {} : { showReservations }),
         phone: vacioANull(phone),
         welcomeKicker: vacioANull(welcomeKicker),
         welcomeTitle: vacioANull(welcomeTitle),

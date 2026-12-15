@@ -29,10 +29,12 @@ export type ResolvedBracelet = {
     googleReviewUrl: string | null;
     instagramUrl: string | null;
     whatsappPhone: string | null;
+    whatsappMessage: string | null;
     phone: string | null;
     websiteUrl: string | null;
     menuUrl: string | null;
     reservationUrl: string | null;
+    showReservations: boolean | null;
     address: string | null;
     mapsUrl: string | null;
     welcomeKicker: string | null;
@@ -77,10 +79,12 @@ export async function resolveBraceletByCode(
       googleReviewUrl: locations.googleReviewUrl,
       instagramUrl: locations.instagramUrl,
       whatsappPhone: locations.whatsappPhone,
+      whatsappMessage: locations.whatsappMessage,
       phone: locations.phone,
       websiteUrl: locations.websiteUrl,
       menuUrl: locations.menuUrl,
       reservationUrl: locations.reservationUrl,
+      showReservations: locations.showReservations,
       address: locations.address,
       mapsUrl: locations.mapsUrl,
       welcomeKicker: locations.welcomeKicker,
@@ -126,10 +130,12 @@ export async function resolveBraceletByCode(
       googleReviewUrl: row.googleReviewUrl,
       instagramUrl: row.instagramUrl,
       whatsappPhone: row.whatsappPhone,
+      whatsappMessage: row.whatsappMessage,
       phone: row.phone,
       websiteUrl: row.websiteUrl,
       menuUrl: row.menuUrl,
       reservationUrl: row.reservationUrl,
+      showReservations: row.showReservations,
       address: row.address,
       mapsUrl: row.mapsUrl,
       welcomeKicker: row.welcomeKicker,

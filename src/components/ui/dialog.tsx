@@ -26,6 +26,11 @@ export const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
+        // Nunca más alto que la pantalla: un formulario largo (el del producto,
+        // con los alérgenos y la foto) en un celular quedaba cortado y, con el
+        // fondo bloqueado, no había forma de llegar a "Guardar". Ahora el
+        // diálogo se desplaza por dentro. `dvh` sigue al teclado del celular.
+        "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain",
         "rounded-card border border-ex-border bg-ex-surface",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
@@ -96,7 +101,9 @@ export function DialogFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-end gap-2 border-t border-ex-border-subtle px-5 py-3.5",
+        // Pegado abajo mientras se desplaza el formulario: los botones de
+        // guardar y cancelar siempre a la vista.
+        "sticky bottom-0 z-10 flex items-center justify-end gap-2 rounded-b-card border-t border-ex-border-subtle bg-ex-surface px-5 py-3.5",
         className
       )}
       {...props}
