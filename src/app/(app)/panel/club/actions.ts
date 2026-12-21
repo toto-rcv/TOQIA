@@ -12,7 +12,7 @@ import { getLocationForAccount } from "@/db/queries/locations";
 import { getWaiterForAccount } from "@/db/queries/waiters";
 import { COOKIE_CAJA, COOKIE_TURNO, crearVinculacion, opcionesDeCookieDeCaja } from "@/lib/club/caja";
 import { hashDePin, sha256, tokenAleatorio } from "@/lib/club/cripto";
-import type { Programa } from "@/lib/club/programa";
+import type { Programa, Regalo } from "@/lib/club/programa";
 import {
   anularMovimiento,
   encenderPrograma,
@@ -86,6 +86,50 @@ function entero(valor: FormDataEntryValue | null): number | null {
   return /^\d{1,5}$/.test(texto) ? Number(texto) : Number.NaN;
 }
 
+/**
+ * Lee un regalo (bienvenida o cumpleaños) del formulario. Si está apagado y a
+ * medio completar no es un error: se guarda lo que se pueda leer y el resto
+ * queda como estaba.
+ */
+function leerRegalo(
+  formData: FormData,
+  prefijo: "welcome" | "birthday",
+  actual: Regalo
+): { ok: true; regalo: Regalo } | { ok: false; clave: string } {
+  const enabled = formData.get(`${prefijo}Enabled`) === "1";
+  const tipoCrudo = String(formData.get(`${prefijo}Type`) ?? "");
+  const tipo = (clubRewardTypes as readonly string[]).includes(tipoCrudo) ? (tipoCrudo as ClubRewardType) : actual.type;
+
+  let value: number | null = null;
+  let label: string | null = null;
+  let error: string | null = null;
+  if (tipo === "percent") {
+    const numero = Number(String(formData.get(`${prefijo}Value`) ?? "").replace(",", "."));
+    if (Number.isFinite(numero) && numero > 0 && numero <= 100) value = numero;
+    else error = "errorPorcentaje";
+  } else if (tipo === "amount") {
+    const centimos = aCentimos(formData.get(`${prefijo}Value`));
+    if (centimos !== null && !Number.isNaN(centimos) && centimos > 0) value = centimos / 100;
+    else error = "errorImporte";
+  } else {
+    label = String(formData.get(`${prefijo}Label`) ?? "").trim().slice(0, 160) || null;
+    if (!label) error = "errorFaltaRegalo";
+  }
+
+  if (error) {
+    if (enabled) return { ok: false, clave: error };
+    return { ok: true, regalo: { ...actual, enabled: false } };
+  }
+  return { ok: true, regalo: { enabled, type: tipo, value, label } };
+}
+
+function enRango(valor: FormDataEntryValue | null, min: number, max: number, porDefecto: number): number | null {
+  const numero = entero(valor);
+  if (numero === null) return porDefecto;
+  if (Number.isNaN(numero) || numero < min || numero > max) return null;
+  return numero;
+}
+
 export async function guardarConfiguracion(formData: FormData): Promise<Resultado> {
   const t = await getTranslations("ClubPanel");
   const locationId = Number(formData.get("locationId"));
@@ -137,6 +181,19 @@ export async function guardarConfiguracion(formData: FormData): Promise<Resultad
 
   const terminos = String(formData.get("terms") ?? "").trim().slice(0, 300);
 
+  const bienvenida = leerRegalo(formData, "welcome", actual.bienvenida);
+  if (!bienvenida.ok) return { ok: false, error: `${t("regaloBienvenida")}: ${t(bienvenida.clave)}` };
+  const caducidadBienvenida = entero(formData.get("welcomeExpiryDays"));
+  if (Number.isNaN(caducidadBienvenida) || (caducidadBienvenida !== null && (caducidadBienvenida < 1 || caducidadBienvenida > 3650))) {
+    return { ok: false, error: `${t("regaloBienvenida")}: ${t("errorCaducidad")}` };
+  }
+
+  const cumple = leerRegalo(formData, "birthday", actual.cumple);
+  if (!cumple.ok) return { ok: false, error: `${t("regaloCumple")}: ${t(cumple.clave)}` };
+  const diasAntes = enRango(formData.get("birthdayBefore"), 0, 15, actual.cumple.diasAntes);
+  const diasDespues = enRango(formData.get("birthdayAfter"), 0, 31, actual.cumple.diasDespues);
+  if (diasAntes === null || diasDespues === null) return { ok: false, error: `${t("regaloCumple")}: ${t("errorVentana")}` };
+
   await guardarPrograma({
     locationId,
     enabled: actual.enabled,
@@ -152,6 +209,12 @@ export async function guardarConfiguracion(formData: FormData): Promise<Resultad
     terms: terminos === "" ? null : terminos,
     cooldownMinutes: espera,
     dailyLimit: limite,
+    bienvenida: {
+      ...bienvenida.regalo,
+      alUnirse: formData.get("welcomeOnJoin") === "1",
+      caducidadDias: caducidadBienvenida,
+    },
+    cumple: { ...cumple.regalo, diasAntes, diasDespues },
   });
   refrescar();
   return { ok: true };

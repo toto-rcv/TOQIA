@@ -14,10 +14,13 @@ import {
   titularDelPrograma,
 } from "@/lib/club/programa";
 import {
+  asegurarRegaloDeCumple,
+  cumpleDelSocio,
   movimientosDeTarjeta,
-  recompensaPendiente,
+  recompensasPendientes,
   tarjetaDelSocio,
 } from "@/lib/club/servicio";
+import { proximoCambioDeCumple } from "@/lib/club/regalos";
 import { socioActual } from "@/lib/club/sesion";
 import { formatDate } from "@/lib/utils";
 import { ClubCliente, type EstadoDelCliente } from "./club-cliente";
@@ -82,21 +85,30 @@ export default async function ClubPage({
     if (!tarjeta) {
       estado = { tipo: "sinTarjeta", email: socio.email };
     } else {
-      const [recompensa, movimientos] = await Promise.all([
-        recompensaPendiente(tarjeta.id),
+      await asegurarRegaloDeCumple(tarjeta.id, programa);
+      const [recompensas, movimientos, cumple] = await Promise.all([
+        recompensasPendientes(tarjeta.id),
         movimientosDeTarjeta(tarjeta.id),
+        programa.cumple.enabled ? cumpleDelSocio(socio.id) : Promise.resolve(null),
       ]);
       estado = {
         tipo: "socio",
         email: socio.email,
         tarjeta: { id: tarjeta.id, stamps: tarjeta.stamps },
-        recompensa: recompensa
-          ? {
-              titulo: textoDelPremio(recompensa.snapshot, tt, locale, simbolo),
-              condiciones: condicionesDelPremio(recompensa.snapshot, tt, locale, simbolo),
-              caduca: recompensa.expiresAt ? formatDate(recompensa.expiresAt, locale) : null,
-            }
-          : null,
+        recompensas: recompensas.map((recompensa) => ({
+          id: recompensa.id,
+          tipo: recompensa.kind,
+          titulo: textoDelPremio(recompensa.snapshot, tt, locale, simbolo),
+          condiciones: condicionesDelPremio(recompensa.snapshot, tt, locale, simbolo),
+          caduca: recompensa.expiresAt ? formatDate(recompensa.expiresAt, locale) : null,
+        })),
+        // Si el local da regalo de cumpleaños y el socio no cargó el suyo, se
+        // lo pide (es opcional). No si lo borró hace poco: todavía no podría
+        // volver a cargarlo.
+        pedirCumple:
+          cumple && !cumple.fecha && !proximoCambioDeCumple(cumple.cargadoEl, new Date())
+            ? { premio: textoDelPremio(programa.cumple, tt, locale, simbolo) }
+            : null,
         movimientos: movimientos.map((m) => ({
           id: m.id,
           tipo: m.kind,
@@ -138,6 +150,24 @@ export default async function ClubPage({
               caducidad: programa.rewardExpiryDays
                 ? t("caducaEnDias", { n: programa.rewardExpiryDays })
                 : null,
+              regalos: [
+                programa.bienvenida.enabled
+                  ? {
+                      tipo: "welcome" as const,
+                      texto: t("regaloBienvenidaDe", {
+                        premio: textoDelPremio(programa.bienvenida, tt, locale, simbolo),
+                      }),
+                      nota: programa.bienvenida.alUnirse ? t("bienvenidaAlUnirseNota") : t("bienvenidaPrimerSelloNota"),
+                    }
+                  : null,
+                programa.cumple.enabled
+                  ? {
+                      tipo: "birthday" as const,
+                      texto: t("regaloCumpleDe", { premio: textoDelPremio(programa.cumple, tt, locale, simbolo) }),
+                      nota: t("cumpleNota"),
+                    }
+                  : null,
+              ].filter((regalo) => regalo !== null),
             }}
             estado={estado}
           />

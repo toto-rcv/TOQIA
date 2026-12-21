@@ -209,6 +209,14 @@ async function PestanaResumen({
       nota: datos.porCaducar > 0 ? t("kpiPorCaducar", { n: datos.porCaducar }) : undefined,
     },
   ];
+  const regalos = datos.regalosBienvenida + datos.regalosCumple;
+  if (regalos > 0 || datos.regalosCanjeados > 0) {
+    cifras.push({
+      valor: formatNumber(regalos, locale),
+      etiqueta: t("kpiRegalos", { bienvenida: datos.regalosBienvenida, cumple: datos.regalosCumple }),
+      nota: t("kpiRegalosCanjeados", { n: datos.regalosCanjeados }),
+    });
+  }
 
   return (
     <div className="space-y-5">
@@ -393,6 +401,8 @@ async function PestanaHistorial({
               <p className={cn("text-[14.5px] text-ex-text", fila.voidedAt && "line-through")}>
                 #{fila.alias}
                 {fila.desbloqueo ? ` · ${t("completoTarjeta")}` : ""}
+                {fila.regalo === "welcome" ? ` · ${t("regaloBienvenida")}` : ""}
+                {fila.regalo === "birthday" ? ` · ${t("regaloCumple")}` : ""}
               </p>
               <p className="text-[12.5px] text-ex-text-muted">
                 {formatDateTime(fila.createdAt, locale, timeZone)} · {fila.empleado ?? t("sinEmpleado")}

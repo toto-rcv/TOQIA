@@ -113,6 +113,13 @@ export async function anonimizarSocio(memberId: number): Promise<void> {
   await db.delete(clubSessions).where(eq(clubSessions.memberId, memberId));
   await db
     .update(clubMembers)
-    .set({ email: `borrado-${memberId}-${Date.now()}@toqia.invalid`, firstName: null, locale: null })
+    .set({
+      email: `borrado-${memberId}-${Date.now()}@toqia.invalid`,
+      firstName: null,
+      locale: null,
+      birthDay: null,
+      birthMonth: null,
+      birthdaySetAt: null,
+    })
     .where(eq(clubMembers.id, memberId));
 }

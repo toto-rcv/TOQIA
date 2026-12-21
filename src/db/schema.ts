@@ -13,6 +13,7 @@ import {
   smallint,
   text,
   timestamp,
+  tinyint,
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
@@ -779,11 +780,20 @@ export type NewContentTranslation = typeof contentTranslations.$inferInsert;
      club_members    el cliente: su email y poco más
      club_cards      su tarjeta en un local: alias y sellos
      club_rewards    cada recompensa desbloqueada, con sus condiciones copiadas
+                     (de la tarjeta de sellos, de bienvenida o de cumpleaños)
      club_events     cada sello y cada canje, con empleado y dispositivo
    ─────────────────────────────────────────────────────────────────────────── */
 
 export const clubRewardTypes = ["percent", "amount", "item", "experience"] as const;
 export type ClubRewardType = (typeof clubRewardTypes)[number];
+
+/**
+ * De dónde sale una recompensa: la tarjeta de sellos completa, el regalo de
+ * bienvenida o el de cumpleaños. Solo la de sellos cuenta para la regla de
+ * "una recompensa pendiente a la vez".
+ */
+export const clubRewardKinds = ["stamps", "welcome", "birthday"] as const;
+export type ClubRewardKind = (typeof clubRewardKinds)[number];
 
 export const clubPrograms = mysqlTable(
   "club_programs",
@@ -813,6 +823,27 @@ export const clubPrograms = mysqlTable(
     cooldownMinutes: smallint("cooldown_minutes").notNull().default(10),
     // Máximo de sellos por tarjeta y día. Nulo = sin límite.
     dailyLimit: smallint("daily_limit"),
+
+    // Regalo de bienvenida (opcional). Se da una sola vez por tarjeta.
+    welcomeEnabled: boolean("welcome_enabled").notNull().default(false),
+    // true = apenas se une; false = con el primer sello (una compra real).
+    welcomeOnJoin: boolean("welcome_on_join").notNull().default(false),
+    welcomeRewardType: varchar("welcome_reward_type", { length: 16 }).$type<ClubRewardType>(),
+    welcomeRewardValue: decimal("welcome_reward_value", { precision: 10, scale: 2 }),
+    welcomeRewardLabel: varchar("welcome_reward_label", { length: 160 }),
+    // Días que dura. Nulo = no caduca.
+    welcomeExpiryDays: smallint("welcome_expiry_days"),
+
+    // Regalo de cumpleaños (opcional). Una vez por año y por tarjeta, durante
+    // la ventana que va de `birthdayDaysBefore` antes a `birthdayDaysAfter`
+    // después del día.
+    birthdayEnabled: boolean("birthday_enabled").notNull().default(false),
+    birthdayRewardType: varchar("birthday_reward_type", { length: 16 }).$type<ClubRewardType>(),
+    birthdayRewardValue: decimal("birthday_reward_value", { precision: 10, scale: 2 }),
+    birthdayRewardLabel: varchar("birthday_reward_label", { length: 160 }),
+    birthdayDaysBefore: smallint("birthday_days_before"),
+    birthdayDaysAfter: smallint("birthday_days_after"),
+
     createdAt: datetime("created_at")
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -833,6 +864,13 @@ export const clubMembers = mysqlTable(
     // Opcional, lo escribe el propio cliente. Es lo único personal que ve el local.
     firstName: varchar("first_name", { length: 60 }),
     locale: varchar("locale", { length: 8 }),
+    // Cumpleaños, opcional y sin año: solo sirve para el regalo de cumpleaños.
+    // El local no lo ve nunca.
+    birthDay: tinyint("birth_day"),
+    birthMonth: tinyint("birth_month"),
+    // Cuándo lo cargó: el regalo exige 30 días de antigüedad y se puede
+    // cambiar una vez por año.
+    birthdaySetAt: datetime("birthday_set_at"),
     createdAt: datetime("created_at")
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -907,6 +945,8 @@ export const clubCards = mysqlTable(
 
 /** Las condiciones de la recompensa tal como estaban al desbloquearla. */
 export type ClubRewardSnapshot = {
+  /** Falta en las recompensas anteriores a los regalos: son de sellos. */
+  kind?: ClubRewardKind;
   type: ClubRewardType;
   value: number | null;
   label: string | null;
@@ -927,6 +967,10 @@ export const clubRewards = mysqlTable(
       .notNull()
       .references(() => locations.id, { onDelete: "cascade" }),
     snapshot: json("snapshot").$type<ClubRewardSnapshot>().notNull(),
+    kind: varchar("kind", { length: 16 }).$type<ClubRewardKind>().notNull().default("stamps"),
+    // "welcome" o "cumple-2027": con el índice único, el mismo regalo no se da
+    // dos veces. Nulo en las de sellos y en los regalos anulados.
+    occasion: varchar("occasion", { length: 24 }),
     unlockedAt: datetime("unlocked_at").notNull(),
     expiresAt: datetime("expires_at"),
     redeemedAt: datetime("redeemed_at"),
@@ -936,6 +980,7 @@ export const clubRewards = mysqlTable(
   },
   (table) => [
     index("club_rewards_card_idx").on(table.cardId),
+    uniqueIndex("club_rewards_card_occasion_uq").on(table.cardId, table.occasion),
     index("club_rewards_location_idx").on(table.locationId, table.unlockedAt),
   ]
 );

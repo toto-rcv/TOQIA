@@ -25,6 +25,7 @@ import {
   programaDelLocal,
   sellar,
   tarjetaPorCodigo,
+  tienePremioDeSellos,
   type RecompensaVigente,
 } from "@/lib/club/servicio";
 import { getClientIp } from "@/lib/request-ip";
@@ -49,7 +50,15 @@ export type FichaVisible = {
   ultimoEmpleado: string | null;
   esperaMinutos: number | null;
   limiteDiario: boolean;
-  recompensa: { id: number; titulo: string; condiciones: string[]; caduca: string | null } | null;
+  recompensas: {
+    id: number;
+    tipo: "stamps" | "welcome" | "birthday";
+    titulo: string;
+    condiciones: string[];
+    caduca: string | null;
+  }[];
+  /** Tiene el premio de sellos sin canjear: la tarjeta no se puede completar otra vez. */
+  premioDeSellosPendiente: boolean;
 };
 
 async function contexto() {
@@ -144,14 +153,14 @@ async function fichaVisible(cardId: number, deviceId: number, locationId: number
     ultimoEmpleado: ficha.ultimoEmpleado,
     esperaMinutos: ficha.esperaHasta ? Math.ceil((ficha.esperaHasta.getTime() - Date.now()) / 60_000) : null,
     limiteDiario: ficha.limiteDiario,
-    recompensa: ficha.recompensa
-      ? {
-          id: ficha.recompensa.id,
-          titulo: textoDelPremio(ficha.recompensa.snapshot, tt, locale, simbolo),
-          condiciones: condicionesDelPremio(ficha.recompensa.snapshot, tt, locale, simbolo),
-          caduca: ficha.recompensa.expiresAt ? formatDate(ficha.recompensa.expiresAt, locale) : null,
-        }
-      : null,
+    recompensas: ficha.recompensas.map((recompensa) => ({
+      id: recompensa.id,
+      tipo: recompensa.kind,
+      titulo: textoDelPremio(recompensa.snapshot, tt, locale, simbolo),
+      condiciones: condicionesDelPremio(recompensa.snapshot, tt, locale, simbolo),
+      caduca: recompensa.expiresAt ? formatDate(recompensa.expiresAt, locale) : null,
+    })),
+    premioDeSellosPendiente: tienePremioDeSellos(ficha.recompensas),
   };
 }
 
@@ -180,6 +189,8 @@ export type Hecho = {
   requeridos: number;
   desbloqueo: boolean;
   premio: string | null;
+  /** El regalo de bienvenida que salió con este sello (el primero), ya en palabras. */
+  regalo: string | null;
 };
 
 export async function sellarTarjeta(ticket: string, requestKey: string): Promise<{ ok: true; hecho: Hecho } | Fallo> {
@@ -213,13 +224,19 @@ export async function sellarTarjeta(ticket: string, requestKey: string): Promise
   }
 
   let premio: string | null = null;
-  if (r.desbloqueo) {
+  let regalo: string | null = null;
+  if (r.regalo || r.desbloqueo) {
     const [tc, locale, local] = await Promise.all([
       getTranslations("Club"),
       getLocale(),
       getLocationById(dispositivo.locationId),
     ]);
-    premio = textoDelPremio(r.desbloqueo.snapshot, (c, v) => tc(c, v), locale, local?.currency ?? "€");
+    const enPalabras = (snapshot: RecompensaVigente["snapshot"]) =>
+      textoDelPremio(snapshot, (c, v) => tc(c, v), locale, local?.currency ?? "€");
+    if (r.regalo) regalo = enPalabras(r.regalo.snapshot);
+    if (r.desbloqueo) premio = enPalabras(r.desbloqueo.snapshot);
+  }
+  if (r.desbloqueo) {
     // El aviso por email no frena a la caja: si falla, el cliente igual ve
     // la recompensa en su tarjeta.
     void avisarRecompensa(cardId, dispositivo.locationId, r.desbloqueo).catch((error) =>
@@ -236,6 +253,7 @@ export async function sellarTarjeta(ticket: string, requestKey: string): Promise
       requeridos: r.required,
       desbloqueo: r.desbloqueo !== null,
       premio,
+      regalo,
     },
   };
 }
@@ -307,6 +325,7 @@ export async function canjearRecompensa(
       requeridos: r.snapshot.stampsRequired,
       desbloqueo: false,
       premio: textoDelPremio(r.snapshot, (c, v) => tc(c, v), locale, local?.currency ?? "€"),
+      regalo: null,
     },
   };
 }

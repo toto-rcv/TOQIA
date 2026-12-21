@@ -56,8 +56,9 @@ recompensa que eligió el negocio.
 - Un sello por compra válida; el empleado comprueba el mínimo por su cuenta.
 - 10 minutos mínimos entre sellos de la misma tarjeta (ajustable por local);
   límite diario opcional.
-- Máximo 1 recompensa pendiente: la tarjeta nueva suma, pero no se completa
-  hasta canjear la anterior.
+- Máximo 1 recompensa de sellos pendiente: la tarjeta nueva suma, pero no se
+  completa hasta canjear la anterior. Los regalos de bienvenida y cumpleaños
+  no cuentan para esta regla.
 - Caducidad por defecto: 60 días.
 - Cambiar las reglas no afecta lo ya conseguido: cada recompensa guarda una
   copia de sus condiciones.
@@ -71,6 +72,8 @@ recompensa que eligió el negocio.
   escribió, su nombre de pila.
 - Solo `/admin/club` muestra emails, exige motivo y registra cada acceso en
   `club_admin_access`.
+- El cumpleaños (solo día y mes, opcional) tampoco llega al negocio: el panel
+  y la caja solo ven que hay un regalo disponible. Borrar la cuenta lo borra.
 - No hay comunicaciones comerciales de los negocios. Los únicos correos son de
   servicio: código de acceso, cambio de email y recompensa conseguida.
 - Borrar la cuenta anonimiza al socio (email inventado, sin nombre, sin
@@ -98,6 +101,38 @@ cualquier clave que falte con el castellano en vez de romper la pantalla).
 - La cámara del navegador solo funciona con HTTPS (en producción, sí). Probando
   desde el celular por la IP de la LAN no hay cámara: usar el código corto.
 - Fase 2 (pendiente): email de caducidad, bloque en TOQIA Weekly, alertas.
+
+## Regalos de bienvenida y de cumpleaños (opcionales)
+
+Se activan por local en *Club → Configuración → 4. Regalos*. Cada uno tiene su
+interruptor y su premio (porcentaje, importe, artículo o experiencia). Usan las
+mismas condiciones de canje que el premio de sellos (mínimo, tope y texto).
+
+**Bienvenida** — una sola vez por tarjeta.
+
+- *Con la primera compra* (recomendado): lo desbloquea el primer sello. Evita
+  que alguien cree cuentas falsas solo para llevarse el regalo. Si ese sello se
+  deshace, el regalo se anula y vuelve a salir con el próximo primer sello.
+- *Apenas se une*: sale al crear la tarjeta en ese local.
+- Caducidad propia (por defecto 30 días).
+
+**Cumpleaños** — una vez por año y por tarjeta.
+
+- El socio carga día y mes desde su tarjeta o desde /club/cuenta.
+- El regalo aparece durante la ventana del local (por defecto de 3 días antes
+  a 7 días después) y caduca al terminar la ventana.
+- Contra trampas: solo sale si la fecha se cargó **al menos 30 días antes**
+  del cumpleaños, y el socio puede cambiarla **una vez por año** (borrarla no
+  reinicia el plazo). Si se equivocó, un admin la borra desde /admin/club y el
+  plazo vuelve a empezar.
+- No hay tarea programada: el regalo se crea en el momento en que se mira la
+  tarjeta (cliente, landing o caja). Un índice único (`club_rewards` por
+  tarjeta y ocasión) impide que salga dos veces.
+- Pendiente (fase 2): email el día del cumpleaños, solo para quien lo acepte.
+
+Datos: columnas nuevas en `club_programs` (configuración), `club_members`
+(`birth_day`, `birth_month`, `birthday_set_at`) y `club_rewards` (`kind` y
+`occasion`). Se crean con *Admin → Mantenimiento → Aplicar migraciones*.
 
 ## Vincular una caja sin iniciar sesión en ella
 

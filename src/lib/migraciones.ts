@@ -676,6 +676,54 @@ async function crearTablasDelClub(ctx: Contexto) {
       "ALTER TABLE `waiters` ADD `pin_hash` varchar(64)"
     );
   }
+
+  await agregarRegalosDelClub(ctx);
+}
+
+/**
+ * Regalos de bienvenida y de cumpleaños. Van después de crear las tablas del
+ * Club (y no en `agregarColumnas`) porque en una base nueva esas tablas
+ * todavía no existen cuando corre ese paso.
+ */
+async function agregarRegalosDelClub(ctx: Contexto) {
+  ctx.grupo = "Club: regalos de bienvenida y cumpleaños";
+
+  const nuevas: Array<[string, string, string]> = [
+    ["club_programs", "welcome_enabled", "boolean NOT NULL DEFAULT false"],
+    ["club_programs", "welcome_on_join", "boolean NOT NULL DEFAULT false"],
+    ["club_programs", "welcome_reward_type", "varchar(16)"],
+    ["club_programs", "welcome_reward_value", "decimal(10,2)"],
+    ["club_programs", "welcome_reward_label", "varchar(160)"],
+    ["club_programs", "welcome_expiry_days", "smallint"],
+    ["club_programs", "birthday_enabled", "boolean NOT NULL DEFAULT false"],
+    ["club_programs", "birthday_reward_type", "varchar(16)"],
+    ["club_programs", "birthday_reward_value", "decimal(10,2)"],
+    ["club_programs", "birthday_reward_label", "varchar(160)"],
+    ["club_programs", "birthday_days_before", "smallint"],
+    ["club_programs", "birthday_days_after", "smallint"],
+    ["club_members", "birth_day", "tinyint"],
+    ["club_members", "birth_month", "tinyint"],
+    ["club_members", "birthday_set_at", "datetime"],
+    ["club_rewards", "kind", "varchar(16) NOT NULL DEFAULT 'stamps'"],
+    ["club_rewards", "occasion", "varchar(24)"],
+  ];
+
+  for (const [tabla, columna, definicion] of nuevas) {
+    if (await ctx.tipoColumna(tabla, columna)) {
+      ctx.anotar(`${tabla}.${columna}`, "ya-estaba");
+    } else {
+      await ctx.correr(`${tabla}.${columna}`, `ALTER TABLE \`${tabla}\` ADD \`${columna}\` ${definicion}`);
+    }
+  }
+
+  if (await ctx.existeIndice("club_rewards", "club_rewards_card_occasion_uq")) {
+    ctx.anotar("índice club_rewards_card_occasion_uq", "ya-estaba");
+  } else {
+    await ctx.correr(
+      "índice club_rewards_card_occasion_uq",
+      "CREATE UNIQUE INDEX `club_rewards_card_occasion_uq` ON `club_rewards` (`card_id`, `occasion`)"
+    );
+  }
 }
 
 async function configurarModoDeCarta(ctx: Contexto) {

@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { FormularioDeCumple } from "@/components/club/formulario-de-cumple";
+
 import {
   borrarCuenta,
   cerrarTodasLasSesiones,
@@ -22,11 +24,13 @@ const botonSecundario =
 export function CuentaDelSocio({
   email,
   nombre,
+  cumple,
   volver,
   tarjetas,
 }: {
   email: string;
   nombre: string;
+  cumple: { actual: { dia: number; mes: number } | null; cambiaDesde: string | null };
   volver: string | null;
   tarjetas: TarjetaResumida[];
 }) {
@@ -94,6 +98,15 @@ export function CuentaDelSocio({
         >
           {t("guardar")}
         </button>
+      </section>
+
+      <section className="tq-card space-y-3 p-5">
+        <h2 className="text-[14px] font-semibold text-tq-ink">{t("cumpleTitulo")}</h2>
+        <p className="text-[12.5px] leading-relaxed text-tq-muted">{t("cumpleAyuda")}</p>
+        <FormularioDeCumple inicial={cumple.actual} permitirBorrar />
+        {cumple.cambiaDesde ? (
+          <p className="text-[12.5px] leading-relaxed text-tq-muted">{t("cumpleCambiaDesde", { fecha: cumple.cambiaDesde })}</p>
+        ) : null}
       </section>
 
       <section className="tq-card p-5">

@@ -3,7 +3,9 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
-import { tarjetasDelSocio } from "@/lib/club/servicio";
+import { proximoCambioDeCumple } from "@/lib/club/regalos";
+import { cumpleDelSocio, tarjetasDelSocio } from "@/lib/club/servicio";
+import { formatDate } from "@/lib/utils";
 import { socioActual } from "@/lib/club/sesion";
 import { CuentaDelSocio } from "./cuenta-cliente";
 
@@ -12,6 +14,15 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Club");
   return { title: { absolute: t("miCuenta") }, robots: { index: false, follow: false } };
+}
+
+async function datosDelCumple(memberId: number, locale: string) {
+  const cumple = await cumpleDelSocio(memberId);
+  const bloqueado = proximoCambioDeCumple(cumple.cargadoEl, new Date());
+  return {
+    actual: cumple.fecha,
+    cambiaDesde: bloqueado ? formatDate(bloqueado, locale) : null,
+  };
 }
 
 /** Lo que el socio puede hacer con su cuenta: sus tarjetas, su email, salir o borrarla. */
@@ -44,6 +55,7 @@ export default async function CuentaPage({
           <CuentaDelSocio
             email={socio.email}
             nombre={socio.firstName ?? ""}
+            cumple={await datosDelCumple(socio.id, locale)}
             volver={destino}
             tarjetas={(await tarjetasDelSocio(socio.id)).map((tarjeta) => ({
               id: tarjeta.cardId,

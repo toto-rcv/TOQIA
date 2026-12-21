@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/utils";
 import {
+  borrarCumpleDeSocio,
   borrarDatosDeSocio,
   cambiarEmailDeSocio,
   consultarSocio,
@@ -78,6 +79,26 @@ export function BuscadorDeSocio() {
               {t("alta")}: {formatDateTime(socio.alta, locale)} · {t("ultimaVisita")}:{" "}
               {socio.ultimaVisita ? formatDateTime(socio.ultimaVisita, locale) : "—"}
             </p>
+            {socio.cumple ? (
+              <p className="mt-1 flex flex-wrap items-center gap-3 text-[13px] text-ex-text-muted">
+                {t("cumple")}: {socio.cumple}
+                <button
+                  type="button"
+                  disabled={pendiente}
+                  className="font-semibold text-ex-blue underline-offset-2 hover:underline disabled:opacity-50"
+                  onClick={() =>
+                    iniciar(async () => {
+                      const r = await borrarCumpleDeSocio(socio.id, motivo);
+                      if (!r.ok) return setMensaje({ ok: false, texto: r.error });
+                      setMensaje({ ok: true, texto: t("cumpleBorrado") });
+                      setSocio({ ...socio, cumple: null });
+                    })
+                  }
+                >
+                  {t("borrarCumple")}
+                </button>
+              </p>
+            ) : null}
           </div>
           <ul className="divide-y divide-ex-border-subtle rounded-xl border border-ex-border-subtle">
             {socio.tarjetas.map((tarjeta) => (

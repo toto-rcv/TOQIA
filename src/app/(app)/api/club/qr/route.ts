@@ -4,7 +4,7 @@ import qrcode from "qrcode-generator";
 
 import { clubCards, db } from "@/db";
 import { codigoCorto, tokenDeQr, VENTANA_QR_MS, ventanaActual } from "@/lib/club/cripto";
-import { programaActivo, recompensaPendiente } from "@/lib/club/servicio";
+import { programaActivo, recompensasPendientes } from "@/lib/club/servicio";
 import { renovarSesion, socioActual } from "@/lib/club/sesion";
 
 /**
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const recompensa = await recompensaPendiente(cardId);
+  const recompensas = await recompensasPendientes(cardId);
 
   return NextResponse.json(
     {
@@ -62,7 +62,8 @@ export async function GET(request: Request) {
       tamano,
       venceEn: VENTANA_QR_MS - (ahora % VENTANA_QR_MS),
       stamps: tarjeta.stamps,
-      recompensa: recompensa !== null,
+      // Cuántas recompensas tiene sin usar: si sube, la tarjeta avisa.
+      recompensas: recompensas.length,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

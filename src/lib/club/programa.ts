@@ -1,5 +1,6 @@
 import { textoDeMonto } from "@/lib/moneda";
-import type { ClubRewardSnapshot, ClubRewardType } from "@/db/schema";
+import type { ClubRewardKind, ClubRewardSnapshot, ClubRewardType } from "@/db/schema";
+import { VENTANA_ANTES_POR_DEFECTO, VENTANA_DESPUES_POR_DEFECTO } from "./regalos";
 
 /**
  * El programa del Club de un local, ya convertido a números, y cómo se cuenta
@@ -22,6 +23,16 @@ export type Programa = {
   terms: string | null;
   cooldownMinutes: number;
   dailyLimit: number | null;
+  bienvenida: Regalo & { alUnirse: boolean; caducidadDias: number | null };
+  cumple: Regalo & { diasAntes: number; diasDespues: number };
+};
+
+/** Un regalo opcional del Club: de bienvenida o de cumpleaños. */
+export type Regalo = {
+  enabled: boolean;
+  type: ClubRewardType;
+  value: number | null;
+  label: string | null;
 };
 
 /** Lo que se propuso y aceptó el cliente: 10 sellos, 5 €, 20 %, 60 días, 10 min. */
@@ -41,16 +52,46 @@ export function programaPorDefecto(locationId: number): Programa {
     terms: null,
     cooldownMinutes: 10,
     dailyLimit: null,
+    bienvenida: { enabled: false, alUnirse: false, type: "percent", value: 10, label: null, caducidadDias: 30 },
+    cumple: {
+      enabled: false,
+      type: "percent",
+      value: 20,
+      label: null,
+      diasAntes: VENTANA_ANTES_POR_DEFECTO,
+      diasDespues: VENTANA_DESPUES_POR_DEFECTO,
+    },
   };
 }
 
 export function snapshotDe(programa: Programa): ClubRewardSnapshot {
   return {
+    kind: "stamps",
     type: programa.rewardType,
     value: programa.rewardValue,
     label: programa.rewardLabel,
     minRedeemCents: programa.minRedeemCents,
     maxDiscountCents: programa.maxDiscountCents,
+    terms: programa.terms,
+    stampsRequired: programa.stampsRequired,
+  };
+}
+
+/**
+ * Las condiciones de un regalo al momento de darlo. Usa las mismas
+ * condiciones de canje que el premio de sellos (mínimo, tope y texto), cuando
+ * tienen sentido para el tipo de regalo.
+ */
+export function snapshotDeRegalo(programa: Programa, kind: Exclude<ClubRewardKind, "stamps">): ClubRewardSnapshot {
+  const regalo = kind === "welcome" ? programa.bienvenida : programa.cumple;
+  const esDescuento = regalo.type === "percent" || regalo.type === "amount";
+  return {
+    kind,
+    type: regalo.type,
+    value: esDescuento ? regalo.value : null,
+    label: esDescuento ? null : regalo.label,
+    minRedeemCents: esDescuento ? programa.minRedeemCents : null,
+    maxDiscountCents: regalo.type === "percent" ? programa.maxDiscountCents : null,
     terms: programa.terms,
     stampsRequired: programa.stampsRequired,
   };

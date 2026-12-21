@@ -3,8 +3,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { simboloDeMoneda } from "@/lib/moneda";
 import type { TarjetaDelClub } from "@/components/landing/landing-view";
 import { getLocationById } from "@/db/queries/locations";
-import { reglaDelSello, titularDelPrograma } from "@/lib/club/programa";
-import { programaActivo, recompensaPendiente, tarjetaDelSocio } from "@/lib/club/servicio";
+import { reglaDelSello, textoDelPremio, titularDelPrograma } from "@/lib/club/programa";
+import {
+  asegurarRegaloDeCumple,
+  programaActivo,
+  recompensasPendientes,
+  tarjetaDelSocio,
+} from "@/lib/club/servicio";
 import { socioActual } from "@/lib/club/sesion";
 
 /**
@@ -36,12 +41,20 @@ export async function tarjetaDelClubParaLanding(
       const tarjeta = await tarjetaDelSocio(socio.id, locationId);
       if (tarjeta) {
         hechos = tarjeta.stamps;
-        const premio = await recompensaPendiente(tarjeta.id);
-        progreso = premio
-          ? t("landingPremioListo")
-          : t("teFaltan", { n: programa.stampsRequired - tarjeta.stamps });
+        await asegurarRegaloDeCumple(tarjeta.id, programa);
+        const premios = await recompensasPendientes(tarjeta.id);
+        progreso =
+          premios.length > 0
+            ? t("landingPremioListo")
+            : t("teFaltan", { n: programa.stampsRequired - tarjeta.stamps });
       }
     }
+    // Al que todavía no es socio se le cuenta el regalo de bienvenida: es el
+    // mejor motivo para unirse hoy.
+    const extra =
+      hechos === null && programa.bienvenida.enabled
+        ? t("regaloBienvenidaDe", { premio: textoDelPremio(programa.bienvenida, tt, locale, simbolo) })
+        : null;
 
     return {
       href: `${rutaPropia}/club`,
@@ -52,6 +65,7 @@ export async function tarjetaDelClubParaLanding(
       requeridos: programa.stampsRequired,
       hechos,
       progreso,
+      extra,
     };
   } catch (error) {
     console.error("[club] no se pudo armar la tarjeta del Club", error);

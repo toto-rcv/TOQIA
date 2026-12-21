@@ -1,12 +1,13 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Check, ChevronLeft, Gift, Mail, QrCode, ShieldCheck, X } from "lucide-react";
+import { Cake, Check, ChevronLeft, Gift, Mail, QrCode, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { FormularioDeCumple } from "@/components/club/formulario-de-cumple";
 import { MenuIcon } from "@/components/landing/menu-icons";
 import { cn } from "@/lib/utils";
 import { entrarConCodigo, pedirCodigo, salir, unirme } from "./actions";
@@ -18,9 +19,21 @@ export type EstadoDelCliente =
       tipo: "socio";
       email: string;
       tarjeta: { id: number; stamps: number };
-      recompensa: { titulo: string; condiciones: string[]; caduca: string | null } | null;
+      recompensas: RecompensaVisible[];
+      /** El local da regalo de cumpleaños y el socio todavía no cargó el suyo. */
+      pedirCumple: { premio: string } | null;
       movimientos: { id: number; tipo: "stamp" | "redeem"; fecha: string }[];
     };
+
+type RecompensaVisible = {
+  id: number;
+  tipo: "stamps" | "welcome" | "birthday";
+  titulo: string;
+  condiciones: string[];
+  caduca: string | null;
+};
+
+type RegaloVisible = { tipo: "welcome" | "birthday"; texto: string; nota: string };
 
 type ProgramaVisible = {
   titular: string;
@@ -30,7 +43,12 @@ type ProgramaVisible = {
   requeridos: number;
   condiciones: string[];
   caducidad: string | null;
+  regalos: RegaloVisible[];
 };
+
+function IconoDeRegalo({ tipo, className }: { tipo: "stamps" | "welcome" | "birthday"; className?: string }) {
+  return tipo === "birthday" ? <Cake className={className} aria-hidden /> : <Gift className={className} aria-hidden />;
+}
 
 export function ClubCliente({
   code,
@@ -92,6 +110,19 @@ function Presentacion({ programa }: { programa: ProgramaVisible }) {
         </div>
       </div>
       <Sellos requeridos={programa.requeridos} hechos={0} icono={programa.icono} compacto />
+      {programa.regalos.length > 0 ? (
+        <ul className="mt-4 space-y-2">
+          {programa.regalos.map((regalo) => (
+            <li key={regalo.tipo} className="flex items-start gap-2.5 rounded-xl bg-tq-blue-wash px-3 py-2.5">
+              <IconoDeRegalo tipo={regalo.tipo} className="mt-0.5 size-4 shrink-0 text-tq-blue" />
+              <span className="text-[13.5px] leading-snug text-tq-ink">
+                <span className="font-semibold">{regalo.texto}</span>
+                <span className="block text-[12.5px] text-tq-ink-soft">{regalo.nota}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -106,6 +137,11 @@ function Condiciones({ programa }: { programa: ProgramaVisible }) {
         {programa.caducidad ? <li>{programa.caducidad}</li> : null}
         {programa.condiciones.map((linea) => (
           <li key={linea}>{linea}</li>
+        ))}
+        {programa.regalos.map((regalo) => (
+          <li key={regalo.tipo}>
+            {regalo.texto}. {regalo.nota}
+          </li>
         ))}
         <li>{t("condicionUnPremio")}</li>
         <li>{t("condicionPrivacidad")}</li>
@@ -341,6 +377,8 @@ function TarjetaDelSocio({
   const t = useTranslations("Club");
   const { stamps } = estado.tarjeta;
   const faltan = programa.requeridos - stamps;
+  const premioDeSellos = estado.recompensas.some((recompensa) => recompensa.tipo === "stamps");
+  const kickerDe = { stamps: t("recompensaLista"), welcome: t("regaloBienvenidaListo"), birthday: t("regaloCumpleListo") };
 
   return (
     <>
@@ -357,19 +395,38 @@ function TarjetaDelSocio({
         </div>
       </section>
 
-      {estado.recompensa ? (
-        <section className="tq-card border-tq-gold-soft p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-tq-gold-dim">
-            {t("recompensaLista")}
+      {estado.recompensas.map((recompensa) => (
+        <section key={recompensa.id} className="tq-card border-tq-gold-soft p-5">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-tq-gold-dim">
+            <IconoDeRegalo tipo={recompensa.tipo} className="size-3.5" />
+            {kickerDe[recompensa.tipo]}
           </p>
-          <h2 className="mt-1 text-[22px] font-semibold text-tq-ink">{estado.recompensa.titulo}</h2>
+          <h2 className="mt-1 text-[22px] font-semibold text-tq-ink">{recompensa.titulo}</h2>
           <p className="mt-1.5 text-[14px] leading-relaxed text-tq-ink-soft">{t("recompensaComoUsar")}</p>
           <ul className="mt-3 space-y-1 text-[13px] text-tq-ink-soft">
-            {estado.recompensa.caduca ? <li>{t("validaHasta", { fecha: estado.recompensa.caduca })}</li> : null}
-            {estado.recompensa.condiciones.map((linea) => (
+            {recompensa.caduca ? <li>{t("validaHasta", { fecha: recompensa.caduca })}</li> : null}
+            {recompensa.condiciones.map((linea) => (
               <li key={linea}>{linea}</li>
             ))}
           </ul>
+        </section>
+      ))}
+
+      {estado.pedirCumple ? (
+        <section className="tq-card space-y-3 p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tq-blue-wash text-tq-blue">
+              <Cake className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-semibold text-tq-ink">{t("cumplePregunta")}</h2>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-tq-ink-soft">
+                {t("cumpleInvitacion", { premio: estado.pedirCumple.premio })}
+              </p>
+            </div>
+          </div>
+          <FormularioDeCumple inicial={null} />
+          <p className="text-[12px] leading-relaxed text-tq-muted">{t("cumplePrivacidad")}</p>
         </section>
       ) : null}
 
@@ -382,7 +439,7 @@ function TarjetaDelSocio({
         </div>
         <Sellos requeridos={programa.requeridos} hechos={stamps} icono={programa.icono} />
         <p className="text-center text-[14px] leading-snug text-tq-ink-soft">
-          {estado.recompensa && faltan <= 1
+          {premioDeSellos && faltan <= 1
             ? t("canjeaPrimero")
             : t("teFaltan", { n: faltan })}
         </p>
@@ -491,7 +548,7 @@ type EstadoQr = {
   tamano: number;
   venceEn: number;
   stamps: number;
-  recompensa: boolean;
+  recompensas: number;
 };
 
 function HojaDelQr({ cardId, stampsIniciales }: { cardId: number; stampsIniciales: number }) {
@@ -501,7 +558,7 @@ function HojaDelQr({ cardId, stampsIniciales }: { cardId: number; stampsIniciale
   const [qr, setQr] = React.useState<EstadoQr | null>(null);
   const [aviso, setAviso] = React.useState<string | null>(null);
   const [restante, setRestante] = React.useState(0);
-  const ultimo = React.useRef<{ stamps: number; recompensa: boolean } | null>(null);
+  const ultimo = React.useRef<{ stamps: number; recompensas: number } | null>(null);
 
   React.useEffect(() => {
     if (!abierta) return;
@@ -513,12 +570,12 @@ function HojaDelQr({ cardId, stampsIniciales }: { cardId: number; stampsIniciale
         if (!r.ok) return;
         const datos = (await r.json()) as EstadoQr;
         if (!vivo) return;
-        const previo = ultimo.current ?? { stamps: stampsIniciales, recompensa: false };
-        if (ultimo.current && (datos.stamps !== previo.stamps || datos.recompensa !== previo.recompensa)) {
-          setAviso(datos.recompensa && !previo.recompensa ? t("avisoRecompensa") : t("avisoSello"));
+        const previo = ultimo.current ?? { stamps: stampsIniciales, recompensas: 0 };
+        if (ultimo.current && (datos.stamps !== previo.stamps || datos.recompensas !== previo.recompensas)) {
+          setAviso(datos.recompensas > previo.recompensas ? t("avisoRecompensa") : t("avisoSello"));
           router.refresh();
         }
-        ultimo.current = { stamps: datos.stamps, recompensa: datos.recompensa };
+        ultimo.current = { stamps: datos.stamps, recompensas: datos.recompensas };
         setQr(datos);
         setRestante(Math.ceil(datos.venceEn / 1000));
       } catch {

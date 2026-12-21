@@ -1366,7 +1366,27 @@
     "errorBloqueado": "Too many attempts with this code. Request a new one.",
     "errorSesion": "Your session ended. Sign in again with your email.",
     "errorMismoEmail": "That's already your email.",
-    "errorEmailEnUso": "That email already has a TOQIA Club account."
+    "errorEmailEnUso": "That email already has a TOQIA Club account.",
+    "regaloBienvenidaDe": "Welcome gift: {premio}",
+    "regaloCumpleDe": "Birthday gift: {premio}",
+    "bienvenidaAlUnirseNota": "You get it when you join.",
+    "bienvenidaPrimerSelloNota": "Unlocked with your first purchase.",
+    "cumpleNota": "Save your birthday (day and month) at least 30 days ahead and it will be on your card around that day.",
+    "regaloBienvenidaListo": "Welcome gift",
+    "regaloCumpleListo": "Birthday gift",
+    "cumplePregunta": "When is your birthday?",
+    "cumpleInvitacion": "Save it and we'll give you {premio} for your birthday.",
+    "cumplePrivacidad": "Day and month only. The venue never sees the date. To get the gift, save it at least 30 days ahead.",
+    "cumpleDia": "Day",
+    "cumpleMes": "Month",
+    "cumpleGuardar": "Save",
+    "cumpleBorrar": "Remove",
+    "cumpleGuardado": "Birthday saved.",
+    "cumpleTitulo": "Your birthday",
+    "cumpleAyuda": "Optional, day and month only. It's used for the birthday gift at venues that offer one; they never see the date. You can change it once a year.",
+    "cumpleCambiaDesde": "You can change it from {fecha}.",
+    "errorCumple": "That date doesn't exist.",
+    "errorCumpleBloqueado": "You can only change your birthday once a year. You can do it from {fecha}."
   },
   "ClubEmail": {
     "kicker": "{local} CLUB",
@@ -1527,7 +1547,28 @@
     "vinculoPaso2": "Or scan the QR with the till’s camera: it links itself.",
     "vinculoListo": "It’s linked",
     "vinculoOtro": "Generate another code",
-    "vinculoQrAlt": "QR to link the till"
+    "vinculoQrAlt": "QR to link the till",
+    "seccionRegalos": "4. Gifts",
+    "seccionRegalosSub": "Optional. They add to the stamp card and never block it.",
+    "regaloBienvenida": "Welcome gift",
+    "regaloBienvenidaSub": "A gift for new customers, once per customer.",
+    "regaloCumple": "Birthday gift",
+    "regaloCumpleSub": "A gift for their birthday, once a year. The customer saves day and month; you never see the date.",
+    "ejemploBienvenida": "E.g. a coffee",
+    "ejemploCumple": "E.g. a dessert",
+    "bienvenidaCuando": "When it's given",
+    "bienvenidaPrimerSello": "With the first purchase (recommended)",
+    "bienvenidaAlUnirse": "As soon as they join",
+    "bienvenidaCuandoAyuda": "With the first purchase, nobody can create fake accounts just to get the gift.",
+    "cumpleDiasAntes": "Available from (before the birthday)",
+    "cumpleDiasDespues": "Available until (after the birthday)",
+    "cumpleMismoDia": "The same day",
+    "cumpleAyuda": "The gift shows on their card during those days. To prevent abuse, the birthday must be saved at least 30 days ahead and can only be changed once a year.",
+    "regalosCondiciones": "Gifts use the same redemption conditions as the stamp reward: minimum purchase, maximum discount and conditions.",
+    "errorVentana": "Check the birthday days.",
+    "kpiRegalos": "Gifts given ({bienvenida} welcome, {cumple} birthday)",
+    "kpiRegalosCanjeados": "{n} redeemed",
+    "errorFaltaRegalo": "Write what the gift is."
   },
   "ClubCaja": {
     "titulo": "Validation mode",
@@ -1589,7 +1630,10 @@
     "vincularCaja": "Link this till",
     "vinculando": "Linking…",
     "errorVinculo": "The code is invalid, already used or expired. Generate a new one in the panel.",
-    "errorVinculoBloqueado": "Too many attempts. Wait a few minutes."
+    "errorVinculoBloqueado": "Too many attempts. Wait a few minutes.",
+    "regaloBienvenida": "WELCOME GIFT",
+    "regaloCumple": "BIRTHDAY GIFT",
+    "regaloBienvenidaDesbloqueado": "Welcome gift unlocked: {premio}. They can redeem it now."
   },
   "ClubAdmin": {
     "titulo": "Club · support",
@@ -1620,7 +1664,10 @@
     "borrarDatos": "Delete member data",
     "errorMotivo": "Write the reason (at least 5 letters).",
     "errorEmail": "The email isn't valid.",
-    "errorEnUso": "That email already has a Club account."
+    "errorEnUso": "That email already has a Club account.",
+    "cumple": "Birthday",
+    "borrarCumple": "Remove birthday",
+    "cumpleBorrado": "Birthday removed. The member can save it again."
   },
   "SitioInicio": {
     "promo": {

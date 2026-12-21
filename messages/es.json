@@ -1366,7 +1366,27 @@
     "errorBloqueado": "Demasiados intentos con este código. Pide uno nuevo.",
     "errorSesion": "Tu sesión terminó. Vuelve a entrar con tu email.",
     "errorMismoEmail": "Ese ya es tu email.",
-    "errorEmailEnUso": "Ese email ya tiene una cuenta TOQIA Club."
+    "errorEmailEnUso": "Ese email ya tiene una cuenta TOQIA Club.",
+    "regaloBienvenidaDe": "Regalo de bienvenida: {premio}",
+    "regaloCumpleDe": "Regalo de cumpleaños: {premio}",
+    "bienvenidaAlUnirseNota": "Te lo damos al unirte.",
+    "bienvenidaPrimerSelloNota": "Se activa con tu primera compra.",
+    "cumpleNota": "Guarda tu cumpleaños (día y mes) al menos 30 días antes y lo tendrás en tu tarjeta esos días.",
+    "regaloBienvenidaListo": "Regalo de bienvenida",
+    "regaloCumpleListo": "Regalo de cumpleaños",
+    "cumplePregunta": "¿Cuándo es tu cumpleaños?",
+    "cumpleInvitacion": "Guárdalo y por tu cumple te regalamos {premio}.",
+    "cumplePrivacidad": "Solo día y mes. El local no ve la fecha. Para recibir el regalo, guárdalo al menos 30 días antes.",
+    "cumpleDia": "Día",
+    "cumpleMes": "Mes",
+    "cumpleGuardar": "Guardar",
+    "cumpleBorrar": "Borrar",
+    "cumpleGuardado": "Cumpleaños guardado.",
+    "cumpleTitulo": "Tu cumpleaños",
+    "cumpleAyuda": "Opcional, solo día y mes. Sirve para el regalo de cumpleaños de los locales que lo ofrecen; ellos no ven la fecha. Puedes cambiarlo una vez al año.",
+    "cumpleCambiaDesde": "Podrás cambiarlo a partir del {fecha}.",
+    "errorCumple": "Esa fecha no existe.",
+    "errorCumpleBloqueado": "Solo puedes cambiar tu cumpleaños una vez al año. Podrás hacerlo a partir del {fecha}."
   },
   "ClubEmail": {
     "kicker": "CLUB DE {local}",
@@ -1527,7 +1547,28 @@
     "vinculoPaso2": "O escanea el QR con la cámara de la caja: se vincula sola.",
     "vinculoListo": "Ya está vinculada",
     "vinculoOtro": "Generar otro código",
-    "vinculoQrAlt": "QR para vincular la caja"
+    "vinculoQrAlt": "QR para vincular la caja",
+    "seccionRegalos": "4. Regalos",
+    "seccionRegalosSub": "Opcionales. Se suman a la tarjeta de sellos y no la frenan.",
+    "regaloBienvenida": "Regalo de bienvenida",
+    "regaloBienvenidaSub": "Un regalo para los clientes nuevos, una sola vez por cliente.",
+    "regaloCumple": "Regalo de cumpleaños",
+    "regaloCumpleSub": "Un regalo por su cumpleaños, una vez al año. El cliente guarda día y mes; tú no ves la fecha.",
+    "ejemploBienvenida": "Ej.: un café",
+    "ejemploCumple": "Ej.: un postre",
+    "bienvenidaCuando": "Cuándo se da",
+    "bienvenidaPrimerSello": "Con la primera compra (recomendado)",
+    "bienvenidaAlUnirse": "Apenas se une",
+    "bienvenidaCuandoAyuda": "Con la primera compra nadie puede crear cuentas falsas solo para llevarse el regalo.",
+    "cumpleDiasAntes": "Disponible desde (antes del cumpleaños)",
+    "cumpleDiasDespues": "Disponible hasta (después del cumpleaños)",
+    "cumpleMismoDia": "El mismo día",
+    "cumpleAyuda": "El regalo aparece en su tarjeta durante esos días. Para evitar trampas, el cumpleaños tiene que estar guardado al menos 30 días antes y solo se puede cambiar una vez al año.",
+    "regalosCondiciones": "A los regalos se les aplican las mismas condiciones de canje que al premio de sellos: mínimo de compra, descuento máximo y condiciones.",
+    "errorVentana": "Revisa los días del cumpleaños.",
+    "kpiRegalos": "Regalos entregados ({bienvenida} de bienvenida, {cumple} de cumpleaños)",
+    "kpiRegalosCanjeados": "{n} canjeados",
+    "errorFaltaRegalo": "Escribe qué se regala."
   },
   "ClubCaja": {
     "titulo": "Modo validación",
@@ -1589,7 +1630,10 @@
     "vincularCaja": "Vincular esta caja",
     "vinculando": "Vinculando…",
     "errorVinculo": "El código no es válido, ya se usó o caducó. Genera uno nuevo en el panel.",
-    "errorVinculoBloqueado": "Demasiados intentos. Espera unos minutos."
+    "errorVinculoBloqueado": "Demasiados intentos. Espera unos minutos.",
+    "regaloBienvenida": "REGALO DE BIENVENIDA",
+    "regaloCumple": "REGALO DE CUMPLEAÑOS",
+    "regaloBienvenidaDesbloqueado": "Regalo de bienvenida desbloqueado: {premio}. Ya puede canjearlo."
   },
   "ClubAdmin": {
     "titulo": "Club · incidencias",
@@ -1620,7 +1664,10 @@
     "borrarDatos": "Borrar datos del socio",
     "errorMotivo": "Escribe el motivo (al menos 5 letras).",
     "errorEmail": "El email no es válido.",
-    "errorEnUso": "Ese email ya tiene una cuenta del Club."
+    "errorEnUso": "Ese email ya tiene una cuenta del Club.",
+    "cumple": "Cumpleaños",
+    "borrarCumple": "Borrar cumpleaños",
+    "cumpleBorrado": "Cumpleaños borrado. El socio puede volver a guardarlo."
   },
   "SitioInicio": {
     "promo": {

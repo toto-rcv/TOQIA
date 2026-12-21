@@ -1,7 +1,7 @@
 "use client";
 
 import jsQR from "jsqr";
-import { Check, Delete, Gift, Info, Keyboard, LogOut, Plus, ScanLine, Undo2 } from "lucide-react";
+import { Cake, Check, Delete, Gift, Info, Keyboard, LogOut, Plus, ScanLine, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -212,7 +212,12 @@ function Flujo({ regla }: { regla: string }) {
     const bloqueado =
       ficha.esperaMinutos !== null ||
       ficha.limiteDiario ||
-      (ficha.recompensa !== null && ficha.stamps + 1 >= ficha.requeridos);
+      (ficha.premioDeSellosPendiente && ficha.stamps + 1 >= ficha.requeridos);
+    const etiquetaDe = {
+      stamps: t("recompensaDisponible"),
+      welcome: t("regaloBienvenida"),
+      birthday: t("regaloCumple"),
+    };
 
     return (
       <div className="flex flex-1 flex-col gap-3">
@@ -245,17 +250,20 @@ function Flujo({ regla }: { regla: string }) {
           </p>
         </section>
 
-        {ficha.recompensa ? (
-          <section className="space-y-3 rounded-[18px] border border-[#FDAB32]/40 bg-[#FDAB32]/[0.07] p-4">
+        {ficha.recompensas.map((recompensa) => (
+          <section
+            key={recompensa.id}
+            className="space-y-3 rounded-[18px] border border-[#FDAB32]/40 bg-[#FDAB32]/[0.07] p-4"
+          >
             <div className="flex gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#FDAB32]/15 text-[#FDAB32]">
-                <Gift className="size-5" aria-hidden />
+                {recompensa.tipo === "birthday" ? <Cake className="size-5" aria-hidden /> : <Gift className="size-5" aria-hidden />}
               </span>
               <div>
-                <p className="text-[12px] font-semibold tracking-[0.08em] text-[#FDAB32]">{t("recompensaDisponible")}</p>
-                <p className="text-[17px] font-semibold">{ficha.recompensa.titulo}</p>
+                <p className="text-[12px] font-semibold tracking-[0.08em] text-[#FDAB32]">{etiquetaDe[recompensa.tipo]}</p>
+                <p className="text-[17px] font-semibold">{recompensa.titulo}</p>
                 <p className="text-[12.5px] leading-relaxed text-[#CBD9E7]">
-                  {[...ficha.recompensa.condiciones, ficha.recompensa.caduca ? t("caduca", { fecha: ficha.recompensa.caduca }) : null]
+                  {[...recompensa.condiciones, recompensa.caduca ? t("caduca", { fecha: recompensa.caduca }) : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -268,7 +276,9 @@ function Flujo({ regla }: { regla: string }) {
               onClick={() =>
                 iniciar(async () => {
                   setError(null);
-                  const r = await canjearRecompensa(ficha.ticket, ficha.recompensa!.id, clave);
+                  // Una clave por recompensa: canjear dos en la misma ficha no
+                  // puede confundirse con un doble toque.
+                  const r = await canjearRecompensa(ficha.ticket, recompensa.id, `${clave}-r${recompensa.id}`.slice(0, 64));
                   if (!r.ok) return setError(r.error);
                   setFase({ tipo: "hecho", hecho: r.hecho, nombre, hasta: Date.now() + 120_000 });
                 })
@@ -277,7 +287,7 @@ function Flujo({ regla }: { regla: string }) {
               {t("canjear")}
             </button>
           </section>
-        ) : null}
+        ))}
 
         {error ? (
           <p role="alert" className="rounded-2xl border border-[#FF6B6F]/40 bg-[#FF6B6F]/10 px-4 py-3 text-[14px] text-[#FFB4B6]">
@@ -372,6 +382,12 @@ function Confirmacion({
       </div>
       <h1 className="mt-6 text-[28px] font-semibold tracking-tight">{titulo}</h1>
       <p className="mt-2 max-w-[320px] text-[15px] leading-relaxed text-[#CBD9E7]">{texto}</p>
+      {hecho.regalo && !deshecho ? (
+        <p className="mt-4 flex max-w-[320px] items-center gap-2 rounded-2xl border border-[#FDAB32]/40 bg-[#FDAB32]/[0.07] px-4 py-3 text-left text-[14px] text-[#FDE3B5]">
+          <Gift className="size-5 shrink-0 text-[#FDAB32]" aria-hidden />
+          {t("regaloBienvenidaDesbloqueado", { premio: hecho.regalo })}
+        </p>
+      ) : null}
       {hecho.tipo === "sello" && !deshecho ? (
         <div className={cn(tarjeta, "mt-6 w-full p-4")}>
           <Barras hechos={hecho.stamps} total={hecho.requeridos} destacar={hecho.stamps - 1} />

@@ -514,6 +514,8 @@ export type TarjetaDelClub = {
   hechos: number | null;
   /** "Te faltan 4 sellos" o "Tu recompensa está lista", si es socio. */
   progreso: string | null;
+  /** "Regalo de bienvenida: 10 % de descuento", si el local lo da y no es socio. */
+  extra?: string | null;
 };
 
 /**
@@ -538,6 +540,7 @@ function TarjetaDelClubEnLanding({ club }: { club: TarjetaDelClub }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-tq-gold-dim">{club.kicker}</p>
           <p className="mt-0.5 text-[17px] font-semibold leading-snug text-tq-ink">{club.titular}</p>
           <p className="mt-0.5 text-[13px] text-tq-muted">{club.progreso ?? club.regla}</p>
+          {club.extra ? <p className="mt-1 text-[13px] font-semibold text-tq-blue">{club.extra}</p> : null}
         </div>
       </div>
       <div

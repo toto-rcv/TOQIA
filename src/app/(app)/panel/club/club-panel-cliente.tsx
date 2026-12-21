@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, KeyRound, MonitorSmartphone, Undo2 } from "lucide-react";
+import { Ban, Cake, Gift, KeyRound, MonitorSmartphone, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import type { ClubRewardType } from "@/db/schema";
-import { fraseDelPrograma, titularDelPrograma, type Programa } from "@/lib/club/programa";
+import { fraseDelPrograma, textoDelPremio, titularDelPrograma, type Programa, type Regalo } from "@/lib/club/programa";
 import { cn } from "@/lib/utils";
 import {
   actualizarCaja,
@@ -109,6 +109,134 @@ function aCentimos(texto: string): number | null {
   return Math.round(Number(limpio) * 100);
 }
 
+/**
+ * Un regalo opcional (bienvenida o cumpleaños): interruptor, qué se regala y
+ * los campos propios de cada uno. Los valores viajan en campos ocultos, así
+ * que apagarlo no pierde lo que ya estaba escrito.
+ */
+function BloqueDeRegalo({
+  prefijo,
+  icono,
+  titulo,
+  subtitulo,
+  inicial,
+  simbolo,
+  onCambio,
+  children,
+}: {
+  prefijo: "welcome" | "birthday";
+  icono: React.ReactNode;
+  titulo: string;
+  subtitulo: string;
+  inicial: Regalo;
+  simbolo: string;
+  onCambio: (regalo: Regalo) => void;
+  children?: React.ReactNode;
+}) {
+  const t = useTranslations("ClubPanel");
+  const [regalo, setRegalo] = React.useState<Regalo>(inicial);
+  const [valor, setValor] = React.useState(inicial.value === null ? "" : String(inicial.value).replace(".", ","));
+  const [etiqueta, setEtiqueta] = React.useState(inicial.label ?? "");
+
+  function cambiar(parcial: Partial<Regalo>, nuevoValor = valor, nuevaEtiqueta = etiqueta) {
+    const siguiente = {
+      ...regalo,
+      ...parcial,
+      value: Number(nuevoValor.replace(",", ".")) || null,
+      label: nuevaEtiqueta,
+    };
+    setRegalo(siguiente);
+    onCambio(siguiente);
+  }
+
+  const tipos: Array<{ id: ClubRewardType; label: string }> = [
+    { id: "percent", label: t("tipoPorcentaje") },
+    { id: "amount", label: t("tipoImporte") },
+    { id: "item", label: t("tipoArticulo") },
+    { id: "experience", label: t("tipoExperiencia") },
+  ];
+  const esDescuento = regalo.type === "percent" || regalo.type === "amount";
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-ex-border bg-ex-elevated p-4">
+      <input type="hidden" name={`${prefijo}Enabled`} value={regalo.enabled ? "1" : "0"} />
+      <input type="hidden" name={`${prefijo}Type`} value={regalo.type} />
+      <input type="hidden" name={`${prefijo}Value`} value={valor} />
+      <input type="hidden" name={`${prefijo}Label`} value={etiqueta} />
+
+      <label className="flex cursor-pointer items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ex-blue-wash text-ex-blue-deep">{icono}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-ex-text">{titulo}</span>
+          <span className="block text-[13px] leading-relaxed text-ex-text-muted">{subtitulo}</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label={titulo}
+          checked={regalo.enabled}
+          onChange={(e) => cambiar({ enabled: e.target.checked })}
+          className="mt-1 size-5 shrink-0 accent-[#0B5ED7]"
+        />
+      </label>
+
+      {regalo.enabled ? (
+        <div className="space-y-4 border-t border-ex-border-subtle pt-4">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {tipos.map((opcionDeTipo) => (
+              <button
+                key={opcionDeTipo.id}
+                type="button"
+                onClick={() => cambiar({ type: opcionDeTipo.id })}
+                className={cn(
+                  "min-h-[48px] rounded-xl border px-3 text-[13px] font-medium",
+                  regalo.type === opcionDeTipo.id
+                    ? "border-ex-blue-bright bg-ex-blue-wash text-ex-blue-deep"
+                    : "border-ex-border bg-ex-surface text-ex-text-secondary"
+                )}
+              >
+                {opcionDeTipo.label}
+              </button>
+            ))}
+          </div>
+          {esDescuento ? (
+            <div className="space-y-1.5 md:max-w-[50%]">
+              <Label htmlFor={`${prefijo}-valor`}>
+                {regalo.type === "percent" ? t("valorPorcentaje") : t("valorImporte", { simbolo })}
+              </Label>
+              <Input
+                id={`${prefijo}-valor`}
+                inputMode="decimal"
+                value={valor}
+                onChange={(e) => {
+                  setValor(e.target.value);
+                  cambiar({}, e.target.value);
+                }}
+                placeholder={regalo.type === "percent" ? "10" : "5"}
+              />
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${prefijo}-etiqueta`}>{t("quePremio")}</Label>
+              <Input
+                id={`${prefijo}-etiqueta`}
+                maxLength={160}
+                value={etiqueta}
+                onChange={(e) => {
+                  setEtiqueta(e.target.value);
+                  cambiar({}, valor, e.target.value);
+                }}
+                placeholder={prefijo === "birthday" ? t("ejemploCumple") : t("ejemploBienvenida")}
+              />
+            </div>
+          )}
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function FormularioDelClub({
   locationId,
   programa,
@@ -135,6 +263,8 @@ export function FormularioDelClub({
     programa.rewardValue === null ? "" : String(programa.rewardValue).replace(".", ",")
   );
   const [etiqueta, setEtiqueta] = React.useState(programa.rewardLabel ?? "");
+  const [bienvenida, setBienvenida] = React.useState<Regalo>(programa.bienvenida);
+  const [cumple, setCumple] = React.useState<Regalo>(programa.cumple);
 
   const vista: Programa = {
     ...programa,
@@ -352,6 +482,84 @@ export function FormularioDelClub({
             </div>
           </div>
         </section>
+
+        <section className="space-y-4 rounded-card border border-ex-border bg-ex-surface p-5 shadow-card">
+          <div>
+            <h2 className="text-[16px] font-semibold text-ex-text">{t("seccionRegalos")}</h2>
+            <p className="text-[13px] text-ex-text-muted">{t("seccionRegalosSub")}</p>
+          </div>
+
+          <BloqueDeRegalo
+            prefijo="welcome"
+            icono={<Gift className="size-5" aria-hidden />}
+            titulo={t("regaloBienvenida")}
+            subtitulo={t("regaloBienvenidaSub")}
+            inicial={programa.bienvenida}
+            simbolo={simbolo}
+            onCambio={setBienvenida}
+          >
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="welcome-cuando">{t("bienvenidaCuando")}</Label>
+                <Select id="welcome-cuando" name="welcomeOnJoin" defaultValue={programa.bienvenida.alUnirse ? "1" : "0"}>
+                  <option value="0">{t("bienvenidaPrimerSello")}</option>
+                  <option value="1">{t("bienvenidaAlUnirse")}</option>
+                </Select>
+                <p className="text-[12px] leading-relaxed text-ex-text-muted">{t("bienvenidaCuandoAyuda")}</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="welcome-caduca">{t("caducidad")}</Label>
+                <Select
+                  id="welcome-caduca"
+                  name="welcomeExpiryDays"
+                  defaultValue={programa.bienvenida.caducidadDias === null ? "" : String(programa.bienvenida.caducidadDias)}
+                >
+                  {[15, 30, 60, 90].map((n) => (
+                    <option key={n} value={String(n)}>
+                      {t("dias", { n })}
+                    </option>
+                  ))}
+                  <option value="">{t("sinCaducidad")}</option>
+                </Select>
+              </div>
+            </div>
+          </BloqueDeRegalo>
+
+          <BloqueDeRegalo
+            prefijo="birthday"
+            icono={<Cake className="size-5" aria-hidden />}
+            titulo={t("regaloCumple")}
+            subtitulo={t("regaloCumpleSub")}
+            inicial={programa.cumple}
+            simbolo={simbolo}
+            onCambio={setCumple}
+          >
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="birthday-antes">{t("cumpleDiasAntes")}</Label>
+                <Select id="birthday-antes" name="birthdayBefore" defaultValue={String(programa.cumple.diasAntes)}>
+                  {[0, 1, 3, 5, 7, 15].map((n) => (
+                    <option key={n} value={String(n)}>
+                      {n === 0 ? t("cumpleMismoDia") : t("dias", { n })}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="birthday-despues">{t("cumpleDiasDespues")}</Label>
+                <Select id="birthday-despues" name="birthdayAfter" defaultValue={String(programa.cumple.diasDespues)}>
+                  {[0, 3, 7, 14, 30].map((n) => (
+                    <option key={n} value={String(n)}>
+                      {n === 0 ? t("cumpleMismoDia") : t("dias", { n })}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-ex-text-muted">{t("cumpleAyuda")}</p>
+          </BloqueDeRegalo>
+          <p className="text-[12.5px] leading-relaxed text-ex-text-muted">{t("regalosCondiciones")}</p>
+        </section>
       </div>
 
       <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
@@ -364,6 +572,22 @@ export function FormularioDelClub({
           <p className="mt-3 text-[13.5px] leading-relaxed text-ex-text-secondary">
             «{fraseDelPrograma(vista, tt, locale, simbolo)}»
           </p>
+          {bienvenida.enabled || cumple.enabled ? (
+            <ul className="mt-3 space-y-1.5 text-[13px] text-ex-text-secondary">
+              {bienvenida.enabled ? (
+                <li className="flex items-center gap-2">
+                  <Gift className="size-4 shrink-0 text-ex-blue" aria-hidden />
+                  {tc("regaloBienvenidaDe", { premio: textoDelPremio(bienvenida, tt, locale, simbolo) })}
+                </li>
+              ) : null}
+              {cumple.enabled ? (
+                <li className="flex items-center gap-2">
+                  <Cake className="size-4 shrink-0 text-ex-blue" aria-hidden />
+                  {tc("regaloCumpleDe", { premio: textoDelPremio(cumple, tt, locale, simbolo) })}
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
           <p className="mt-2 text-[12px] text-ex-text-muted">{t("seTraduce")}</p>
         </section>
 

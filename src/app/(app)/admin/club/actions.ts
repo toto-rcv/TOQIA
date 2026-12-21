@@ -18,6 +18,8 @@ export type SocioParaAdmin = {
   id: number;
   email: string;
   nombre: string | null;
+  /** "14/3", si lo cargó. */
+  cumple: string | null;
   alta: string;
   ultimaVisita: string | null;
   tarjetas: { local: string; stamps: number; alias: string; alta: string }[];
@@ -69,6 +71,7 @@ export async function consultarSocio(emailCrudo: string, motivo: string): Promis
       id: socio.id,
       email: socio.email,
       nombre: socio.firstName,
+      cumple: socio.birthDay && socio.birthMonth ? `${socio.birthDay}/${socio.birthMonth}` : null,
       alta: socio.createdAt.toISOString(),
       ultimaVisita: socio.lastSeenAt ? socio.lastSeenAt.toISOString() : null,
       tarjetas: tarjetas.map((tarjeta) => ({ ...tarjeta, alta: tarjeta.alta.toISOString() })),
@@ -92,6 +95,22 @@ export async function cambiarEmailDeSocio(
 
   await db.update(clubMembers).set({ email: nuevo }).where(eq(clubMembers.id, memberId));
   await registrar(admin, "cambio-email", motivo.trim(), memberId);
+  return { ok: true };
+}
+
+/**
+ * Borra el cumpleaños y reinicia el plazo para cambiarlo: es la salida
+ * cuando el socio se equivocó de fecha y ya no puede corregirla solo.
+ */
+export async function borrarCumpleDeSocio(memberId: number, motivo: string): Promise<Resultado> {
+  const admin = await requireAdmin();
+  const t = await getTranslations("ClubAdmin");
+  if (!validarMotivo(motivo)) return { ok: false, error: t("errorMotivo") };
+  await db
+    .update(clubMembers)
+    .set({ birthDay: null, birthMonth: null, birthdaySetAt: null })
+    .where(eq(clubMembers.id, memberId));
+  await registrar(admin, "borrado-cumple", motivo.trim(), memberId);
   return { ok: true };
 }
 

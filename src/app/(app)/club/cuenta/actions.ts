@@ -1,12 +1,15 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { clubMembers, clubSessions, db } from "@/db";
 import { anonimizarSocio, crearCodigo, verificarCodigo } from "@/lib/club/acceso";
 import { enviarCodigoDeCambio } from "@/lib/club/email";
+import { esCumpleValido, proximoCambioDeCumple } from "@/lib/club/regalos";
+import { cumpleDelSocio } from "@/lib/club/servicio";
 import { cerrarSesion, esEmailValido, normalizarEmail, socioActual } from "@/lib/club/sesion";
+import { formatDate } from "@/lib/utils";
 
 type Resultado = { ok: true } | { ok: false; error: string };
 
@@ -19,6 +22,33 @@ export async function guardarNombre(nombre: string): Promise<Resultado> {
   await db
     .update(clubMembers)
     .set({ firstName: limpio === "" ? null : limpio })
+    .where(eq(clubMembers.id, socio.id));
+  return { ok: true };
+}
+
+/**
+ * El cumpleaños (día y mes, sin año), opcional. Se puede cambiar una vez por
+ * año; borrarlo no reinicia ese plazo, así no sirve para cambiar de fecha.
+ */
+export async function guardarCumple(dia: number | null, mes: number | null): Promise<Resultado> {
+  const t = await getTranslations("Club");
+  const socio = await socioActual();
+  if (!socio) return { ok: false, error: t("errorSesion") };
+
+  const borrar = dia === null && mes === null;
+  if (!borrar && !esCumpleValido(Number(dia), Number(mes))) return { ok: false, error: t("errorCumple") };
+
+  const actual = await cumpleDelSocio(socio.id);
+  if (!borrar && actual.fecha && actual.fecha.dia === dia && actual.fecha.mes === mes) return { ok: true };
+
+  if (!borrar) {
+    const bloqueado = proximoCambioDeCumple(actual.cargadoEl, new Date());
+    if (bloqueado) return { ok: false, error: t("errorCumpleBloqueado", { fecha: formatDate(bloqueado, await getLocale()) }) };
+  }
+
+  await db
+    .update(clubMembers)
+    .set(borrar ? { birthDay: null, birthMonth: null } : { birthDay: dia, birthMonth: mes, birthdaySetAt: new Date() })
     .where(eq(clubMembers.id, socio.id));
   return { ok: true };
 }

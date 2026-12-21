@@ -11,8 +11,8 @@ import {
   locations,
   waiters,
 } from "@/db";
-import type { ClubEventKind, ClubRewardSnapshot } from "@/db/schema";
-import { startOfLocalDay } from "@/lib/time";
+import type { ClubEventKind, ClubRewardKind, ClubRewardSnapshot, ClubRewardType } from "@/db/schema";
+import { OFFSET_HOURS, startOfLocalDay } from "@/lib/time";
 import {
   aliasAleatorio,
   codigoCorto,
@@ -20,7 +20,15 @@ import {
   normalizarCodigoCorto,
   ventanaActual,
 } from "./cripto";
-import { programaPorDefecto, snapshotDe, type Programa } from "./programa";
+import { programaPorDefecto, snapshotDe, snapshotDeRegalo, type Programa } from "./programa";
+import {
+  OCASION_BIENVENIDA,
+  VENTANA_ANTES_POR_DEFECTO,
+  VENTANA_DESPUES_POR_DEFECTO,
+  cumpleConAntiguedad,
+  ocasionDeCumple,
+  ventanaDeCumple,
+} from "./regalos";
 
 /**
  * Las reglas del Club contra la base: sellar, canjear, deshacer y las
@@ -36,6 +44,9 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /* ── Programa ──────────────────────────────────────────────────────────────── */
 
 function aPrograma(fila: typeof clubPrograms.$inferSelect): Programa {
+  // Un local que nunca configuró los regalos tiene las columnas en null: se
+  // muestran los valores sugeridos.
+  const defecto = programaPorDefecto(fila.locationId);
   return {
     locationId: fila.locationId,
     enabled: fila.enabled,
@@ -51,7 +62,33 @@ function aPrograma(fila: typeof clubPrograms.$inferSelect): Programa {
     terms: fila.terms,
     cooldownMinutes: fila.cooldownMinutes,
     dailyLimit: fila.dailyLimit,
+    bienvenida: {
+      enabled: Boolean(fila.welcomeEnabled),
+      alUnirse: Boolean(fila.welcomeOnJoin),
+      type: tipoDeRegalo(fila.welcomeRewardType, defecto.bienvenida.type),
+      value: fila.welcomeRewardType ? numeroONulo(fila.welcomeRewardValue) : defecto.bienvenida.value,
+      label: fila.welcomeRewardLabel,
+      caducidadDias: fila.welcomeRewardType ? fila.welcomeExpiryDays : defecto.bienvenida.caducidadDias,
+    },
+    cumple: {
+      enabled: Boolean(fila.birthdayEnabled),
+      type: tipoDeRegalo(fila.birthdayRewardType, defecto.cumple.type),
+      value: fila.birthdayRewardType ? numeroONulo(fila.birthdayRewardValue) : defecto.cumple.value,
+      label: fila.birthdayRewardLabel,
+      diasAntes: fila.birthdayDaysBefore ?? VENTANA_ANTES_POR_DEFECTO,
+      diasDespues: fila.birthdayDaysAfter ?? VENTANA_DESPUES_POR_DEFECTO,
+    },
   };
+}
+
+const TIPOS_DE_PREMIO: readonly ClubRewardType[] = ["percent", "amount", "item", "experience"];
+
+function tipoDeRegalo(valor: string | null, porDefecto: ClubRewardType): ClubRewardType {
+  return valor && (TIPOS_DE_PREMIO as readonly string[]).includes(valor) ? (valor as ClubRewardType) : porDefecto;
+}
+
+function numeroONulo(valor: string | null): number | null {
+  return valor === null ? null : Number(valor);
 }
 
 /** El programa del local; si nunca se configuró, los valores por defecto (apagado). */
@@ -85,6 +122,18 @@ export async function guardarPrograma(programa: Programa): Promise<void> {
     terms: programa.terms,
     cooldownMinutes: programa.cooldownMinutes,
     dailyLimit: programa.dailyLimit,
+    welcomeEnabled: programa.bienvenida.enabled,
+    welcomeOnJoin: programa.bienvenida.alUnirse,
+    welcomeRewardType: programa.bienvenida.type,
+    welcomeRewardValue: programa.bienvenida.value === null ? null : String(programa.bienvenida.value),
+    welcomeRewardLabel: programa.bienvenida.label,
+    welcomeExpiryDays: programa.bienvenida.caducidadDias,
+    birthdayEnabled: programa.cumple.enabled,
+    birthdayRewardType: programa.cumple.type,
+    birthdayRewardValue: programa.cumple.value === null ? null : String(programa.cumple.value),
+    birthdayRewardLabel: programa.cumple.label,
+    birthdayDaysBefore: programa.cumple.diasAntes,
+    birthdayDaysAfter: programa.cumple.diasDespues,
   };
   await db
     .insert(clubPrograms)
@@ -133,15 +182,137 @@ export async function tarjetaDelSocio(memberId: number, locationId: number): Pro
 }
 
 export async function crearTarjeta(memberId: number, locationId: number): Promise<Tarjeta> {
+  let nueva = false;
   try {
     await db.insert(clubCards).values({ memberId, locationId, alias: aliasAleatorio() });
+    nueva = true;
   } catch (error) {
     // Dos pestañas a la vez: la otra ya la creó, nos quedamos con esa.
     if (!esDuplicado(error)) throw error;
   }
   const tarjeta = await tarjetaDelSocio(memberId, locationId);
   if (!tarjeta) throw new Error("No se pudo crear la tarjeta del Club.");
+
+  if (nueva) {
+    const programa = await programaDelLocal(locationId);
+    if (programa.enabled && programa.bienvenida.enabled && programa.bienvenida.alUnirse) {
+      await darRegaloDeBienvenida(db, tarjeta.id, programa, new Date());
+    }
+  }
   return tarjeta;
+}
+
+/* ── Regalos de bienvenida y de cumpleaños ─────────────────────────────────── */
+
+export type CumpleDelSocio = {
+  /** Día y mes, o null si no lo cargó (o lo borró). */
+  fecha: { dia: number; mes: number } | null;
+  /** Cuándo lo cargó por última vez. Se conserva al borrarlo: el plazo para cambiarlo sigue corriendo. */
+  cargadoEl: Date | null;
+};
+
+/** El cumpleaños que cargó el socio. Solo para el propio socio (y /admin). */
+export async function cumpleDelSocio(memberId: number): Promise<CumpleDelSocio> {
+  const [fila] = await db
+    .select({ dia: clubMembers.birthDay, mes: clubMembers.birthMonth, cargadoEl: clubMembers.birthdaySetAt })
+    .from(clubMembers)
+    .where(eq(clubMembers.id, memberId))
+    .limit(1);
+  return {
+    fecha: fila?.dia && fila.mes ? { dia: fila.dia, mes: fila.mes } : null,
+    cargadoEl: fila?.cargadoEl ?? null,
+  };
+}
+
+function vencimientoDe(desde: Date, dias: number | null): Date | null {
+  return dias ? new Date(desde.getTime() + dias * 24 * 60 * 60_000) : null;
+}
+
+/**
+ * Da el regalo de bienvenida si la tarjeta todavía no lo tuvo. El índice
+ * único (tarjeta, ocasión) garantiza que no salga dos veces aunque dos
+ * pedidos lleguen a la vez.
+ */
+async function darRegaloDeBienvenida(
+  conexion: Tx | typeof db,
+  cardId: number,
+  programa: Programa,
+  ahora: Date
+): Promise<RecompensaVigente | null> {
+  const [previo] = await conexion
+    .select({ id: clubRewards.id })
+    .from(clubRewards)
+    .where(and(eq(clubRewards.cardId, cardId), eq(clubRewards.occasion, OCASION_BIENVENIDA)))
+    .limit(1);
+  if (previo) return null;
+
+  const snapshot = snapshotDeRegalo(programa, "welcome");
+  const expiresAt = vencimientoDe(ahora, programa.bienvenida.caducidadDias);
+  try {
+    const [insercion] = await conexion.insert(clubRewards).values({
+      cardId,
+      locationId: programa.locationId,
+      snapshot,
+      kind: "welcome",
+      occasion: OCASION_BIENVENIDA,
+      unlockedAt: ahora,
+      expiresAt,
+    });
+    return { id: insercion.insertId, kind: "welcome", snapshot, unlockedAt: ahora, expiresAt };
+  } catch (error) {
+    if (esDuplicado(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * Si hoy cae dentro de la ventana del cumpleaños del socio, le da el regalo
+ * de este año (una sola vez). Se llama cuando hace falta saberlo: al abrir
+ * la tarjeta, la landing o al escanear en caja. Así no hace falta ninguna
+ * tarea programada en el servidor.
+ */
+export async function asegurarRegaloDeCumple(cardId: number, programa: Programa, ahora = new Date()): Promise<void> {
+  if (!programa.enabled || !programa.cumple.enabled) return;
+
+  const [socio] = await db
+    .select({ dia: clubMembers.birthDay, mes: clubMembers.birthMonth, cargadoEl: clubMembers.birthdaySetAt })
+    .from(clubCards)
+    .innerJoin(clubMembers, eq(clubCards.memberId, clubMembers.id))
+    .where(and(eq(clubCards.id, cardId), eq(clubCards.locationId, programa.locationId)))
+    .limit(1);
+  if (!socio?.dia || !socio.mes) return;
+
+  const ventana = ventanaDeCumple({
+    dia: socio.dia,
+    mes: socio.mes,
+    antes: programa.cumple.diasAntes,
+    despues: programa.cumple.diasDespues,
+    ahora,
+    offsetHoras: OFFSET_HOURS,
+  });
+  if (!ventana || !cumpleConAntiguedad(socio.cargadoEl, ventana.dia)) return;
+
+  const ocasion = ocasionDeCumple(ventana.anio);
+  const [previo] = await db
+    .select({ id: clubRewards.id })
+    .from(clubRewards)
+    .where(and(eq(clubRewards.cardId, cardId), eq(clubRewards.occasion, ocasion)))
+    .limit(1);
+  if (previo) return;
+
+  try {
+    await db.insert(clubRewards).values({
+      cardId,
+      locationId: programa.locationId,
+      snapshot: snapshotDeRegalo(programa, "birthday"),
+      kind: "birthday",
+      occasion: ocasion,
+      unlockedAt: ahora,
+      expiresAt: ventana.hasta,
+    });
+  } catch (error) {
+    if (!esDuplicado(error)) throw error;
+  }
 }
 
 /**
@@ -155,6 +326,7 @@ export function snapshotSeguro(valor: unknown): ClubRewardSnapshot {
 
 export type RecompensaVigente = {
   id: number;
+  kind: ClubRewardKind;
   snapshot: ClubRewardSnapshot;
   unlockedAt: Date;
   expiresAt: Date | null;
@@ -168,20 +340,28 @@ function condicionVigente(ahora: Date) {
   );
 }
 
-/** La recompensa desbloqueada y todavía sin usar de una tarjeta, si la hay. */
-export async function recompensaPendiente(cardId: number, ahora = new Date()): Promise<RecompensaVigente | null> {
-  const [fila] = await db
+/**
+ * Las recompensas desbloqueadas y todavía sin usar de una tarjeta: como mucho
+ * una de sellos, más los regalos de bienvenida y cumpleaños que tenga.
+ */
+export async function recompensasPendientes(cardId: number, ahora = new Date()): Promise<RecompensaVigente[]> {
+  const filas = await db
     .select({
       id: clubRewards.id,
+      kind: clubRewards.kind,
       snapshot: clubRewards.snapshot,
       unlockedAt: clubRewards.unlockedAt,
       expiresAt: clubRewards.expiresAt,
     })
     .from(clubRewards)
     .where(and(eq(clubRewards.cardId, cardId), condicionVigente(ahora)))
-    .orderBy(asc(clubRewards.unlockedAt))
-    .limit(1);
-  return fila ? { ...fila, snapshot: snapshotSeguro(fila.snapshot) } : null;
+    .orderBy(asc(clubRewards.unlockedAt), asc(clubRewards.id));
+  return filas.map((fila) => ({ ...fila, kind: fila.kind ?? "stamps", snapshot: snapshotSeguro(fila.snapshot) }));
+}
+
+/** ¿La tarjeta tiene su premio de sellos sin canjear? (bloquea completar otra) */
+export function tienePremioDeSellos(recompensas: RecompensaVigente[]): boolean {
+  return recompensas.some((recompensa) => recompensa.kind === "stamps");
 }
 
 /** Los últimos movimientos de una tarjeta, para que el cliente los vea. */
@@ -257,7 +437,7 @@ export type Ficha = {
   required: number;
   ultimoSello: Date | null;
   ultimoEmpleado: string | null;
-  recompensa: RecompensaVigente | null;
+  recompensas: RecompensaVigente[];
   /** Hasta cuándo no se puede volver a sellar (tiempo mínimo entre sellos). */
   esperaHasta: Date | null;
   limiteDiario: boolean;
@@ -294,8 +474,9 @@ export async function fichaDeTarjeta(cardId: number, programa: Programa): Promis
   if (!fila) return null;
 
   const ahora = new Date();
-  const [recompensa, ultimo, hoy] = await Promise.all([
-    recompensaPendiente(cardId, ahora),
+  await asegurarRegaloDeCumple(cardId, programa, ahora);
+  const [recompensas, ultimo, hoy] = await Promise.all([
+    recompensasPendientes(cardId, ahora),
     db
       .select({ nombre: waiters.name })
       .from(clubEvents)
@@ -319,7 +500,7 @@ export async function fichaDeTarjeta(cardId: number, programa: Programa): Promis
     required: programa.stampsRequired,
     ultimoSello: fila.lastStampAt,
     ultimoEmpleado: ultimo[0]?.nombre ?? null,
-    recompensa,
+    recompensas,
     esperaHasta: espera && espera > ahora ? espera : null,
     limiteDiario: programa.dailyLimit ? hoy >= programa.dailyLimit : false,
   };
@@ -330,7 +511,15 @@ export async function fichaDeTarjeta(cardId: number, programa: Programa): Promis
 type Origen = { waiterId: number | null; deviceId: number | null; requestKey: string };
 
 export type ResultadoSello =
-  | { ok: true; eventId: number; stamps: number; required: number; desbloqueo: RecompensaVigente | null }
+  | {
+      ok: true;
+      eventId: number;
+      stamps: number;
+      required: number;
+      desbloqueo: RecompensaVigente | null;
+      /** El regalo de bienvenida que desbloqueó este sello (el primero), si hay. */
+      regalo: RecompensaVigente | null;
+    }
   | { ok: false; motivo: "apagado" | "noExiste" | "espera" | "limite" | "pendiente"; hasta?: Date };
 
 export async function sellar(
@@ -360,6 +549,7 @@ async function resultadoPrevio(requestKey: string, locationId: number): Promise<
     stamps: tarjeta?.stamps ?? 0,
     required: programa.stampsRequired,
     desbloqueo: null,
+    regalo: null,
   };
 }
 
@@ -421,7 +611,7 @@ async function sellarEn(
     const [pendiente] = await tx
       .select({ id: clubRewards.id })
       .from(clubRewards)
-      .where(and(eq(clubRewards.cardId, cardId), condicionVigente(ahora)))
+      .where(and(eq(clubRewards.cardId, cardId), eq(clubRewards.kind, "stamps"), condicionVigente(ahora)))
       .limit(1);
     if (pendiente) return { ok: false, motivo: "pendiente" };
   }
@@ -434,8 +624,16 @@ async function sellarEn(
       : null;
     const [insercion] = await tx
       .insert(clubRewards)
-      .values({ cardId, locationId, snapshot, unlockedAt: ahora, expiresAt });
-    desbloqueo = { id: insercion.insertId, snapshot, unlockedAt: ahora, expiresAt };
+      .values({ cardId, locationId, snapshot, kind: "stamps", unlockedAt: ahora, expiresAt });
+    desbloqueo = { id: insercion.insertId, kind: "stamps", snapshot, unlockedAt: ahora, expiresAt };
+  }
+
+  // Regalo de bienvenida "con la primera compra": el primer sello válido de
+  // la tarjeta (sin sellos anteriores) lo desbloquea. Comparte el instante con
+  // el evento del sello: así deshacer ese sello lo encuentra y lo anula.
+  let regalo: RecompensaVigente | null = null;
+  if (programa.bienvenida.enabled && !programa.bienvenida.alUnirse && tarjeta.lastStampAt === null) {
+    regalo = await darRegaloDeBienvenida(tx, cardId, programa, ahora);
   }
 
   const [evento] = await tx.insert(clubEvents).values({
@@ -460,6 +658,7 @@ async function sellarEn(
     stamps: completa ? programa.stampsRequired : nuevos,
     required: programa.stampsRequired,
     desbloqueo,
+    regalo,
   };
 }
 
@@ -574,6 +773,28 @@ export async function anularMovimiento({
     if (!tarjeta) return { ok: false, motivo: "noExiste" } as const;
 
     if (evento.kind === "stamp") {
+      // El regalo de bienvenida que desbloqueó este sello (si fue el primero)
+      // se cae con él. Se libera su ocasión para que el próximo primer sello
+      // lo vuelva a dar.
+      const regalos = await tx
+        .select({ id: clubRewards.id, redeemedAt: clubRewards.redeemedAt })
+        .from(clubRewards)
+        .where(
+          and(
+            eq(clubRewards.cardId, tarjeta.id),
+            eq(clubRewards.kind, "welcome"),
+            eq(clubRewards.unlockedAt, evento.createdAt),
+            isNull(clubRewards.voidedAt)
+          )
+        );
+      if (regalos.some((regalo) => regalo.redeemedAt)) return { ok: false, motivo: "yaCanjeada" } as const;
+      if (regalos.length > 0) {
+        await tx
+          .update(clubRewards)
+          .set({ voidedAt: ahora, occasion: null })
+          .where(inArray(clubRewards.id, regalos.map((regalo) => regalo.id)));
+      }
+
       if (evento.rewardId) {
         // Este sello completó la tarjeta: la recompensa que desbloqueó se cae.
         const [recompensa] = await tx
@@ -642,7 +863,14 @@ export async function resumenDelClub(locationId: number, desde: Date) {
     gte(clubEvents.createdAt, desde)
   );
 
-  const [socios, nuevos, sellos, desbloqueadas, canjes, pendientes, porCaducar, vuelven, ranking] =
+  const canjesValidos = and(
+    eq(clubEvents.locationId, locationId),
+    eq(clubEvents.kind, "redeem"),
+    isNull(clubEvents.voidedAt),
+    gte(clubEvents.createdAt, desde)
+  );
+
+  const [socios, nuevos, sellos, desbloqueadas, canjes, pendientes, porCaducar, vuelven, ranking, regalos, regalosCanjeados] =
     await Promise.all([
       db.select({ n: count() }).from(clubCards).where(eq(clubCards.locationId, locationId)),
       db
@@ -654,19 +882,18 @@ export async function resumenDelClub(locationId: number, desde: Date) {
         .select({ n: count() })
         .from(clubRewards)
         .where(
-          and(eq(clubRewards.locationId, locationId), gte(clubRewards.unlockedAt, desde), isNull(clubRewards.voidedAt))
+          and(
+            eq(clubRewards.locationId, locationId),
+            eq(clubRewards.kind, "stamps"),
+            gte(clubRewards.unlockedAt, desde),
+            isNull(clubRewards.voidedAt)
+          )
         ),
       db
         .select({ n: count() })
         .from(clubEvents)
-        .where(
-          and(
-            eq(clubEvents.locationId, locationId),
-            eq(clubEvents.kind, "redeem"),
-            isNull(clubEvents.voidedAt),
-            gte(clubEvents.createdAt, desde)
-          )
-        ),
+        .innerJoin(clubRewards, eq(clubEvents.rewardId, clubRewards.id))
+        .where(and(canjesValidos, eq(clubRewards.kind, "stamps"))),
       db
         .select({ n: count() })
         .from(clubRewards)
@@ -696,7 +923,25 @@ export async function resumenDelClub(locationId: number, desde: Date) {
         .groupBy(clubEvents.waiterId, waiters.name)
         .orderBy(desc(count()))
         .limit(5),
+      db
+        .select({ kind: clubRewards.kind, n: count() })
+        .from(clubRewards)
+        .where(
+          and(
+            eq(clubRewards.locationId, locationId),
+            inArray(clubRewards.kind, ["welcome", "birthday"]),
+            gte(clubRewards.unlockedAt, desde),
+            isNull(clubRewards.voidedAt)
+          )
+        )
+        .groupBy(clubRewards.kind),
+      db
+        .select({ n: count() })
+        .from(clubEvents)
+        .innerJoin(clubRewards, eq(clubEvents.rewardId, clubRewards.id))
+        .where(and(canjesValidos, inArray(clubRewards.kind, ["welcome", "birthday"]))),
     ]);
+  const regalosDe = (kind: ClubRewardKind) => Number(regalos.find((fila) => fila.kind === kind)?.n ?? 0);
 
   return {
     socios: Number(socios[0]?.n ?? 0),
@@ -708,6 +953,9 @@ export async function resumenDelClub(locationId: number, desde: Date) {
     porCaducar: Number(porCaducar[0]?.n ?? 0),
     vuelven: vuelven.length,
     ranking: ranking.map((fila) => ({ nombre: fila.nombre, sellos: Number(fila.n) })),
+    regalosBienvenida: regalosDe("welcome"),
+    regalosCumple: regalosDe("birthday"),
+    regalosCanjeados: Number(regalosCanjeados[0]?.n ?? 0),
   };
 }
 
@@ -755,6 +1003,8 @@ export type MovimientoDelPanel = {
   empleado: string | null;
   dispositivo: string | null;
   desbloqueo: boolean;
+  /** En un canje: si fue un regalo de bienvenida o de cumpleaños. */
+  regalo: Exclude<ClubRewardKind, "stamps"> | null;
   voidedAt: Date | null;
   voidedBy: string | null;
   voidReason: string | null;
@@ -772,6 +1022,7 @@ export async function historialDelLocal(
         kind: clubEvents.kind,
         createdAt: clubEvents.createdAt,
         rewardId: clubEvents.rewardId,
+        rewardKind: clubRewards.kind,
         alias: clubCards.alias,
         empleado: waiters.name,
         dispositivo: clubDevices.name,
@@ -781,6 +1032,7 @@ export async function historialDelLocal(
       })
       .from(clubEvents)
       .innerJoin(clubCards, eq(clubEvents.cardId, clubCards.id))
+      .leftJoin(clubRewards, eq(clubEvents.rewardId, clubRewards.id))
       .leftJoin(waiters, eq(clubEvents.waiterId, waiters.id))
       .leftJoin(clubDevices, eq(clubEvents.deviceId, clubDevices.id))
       .where(eq(clubEvents.locationId, locationId))
@@ -791,9 +1043,11 @@ export async function historialDelLocal(
   ]);
   return {
     total: Number(total[0]?.n ?? 0),
-    filas: filas.map(({ rewardId, ...fila }) => ({
+    filas: filas.map(({ rewardId, rewardKind, ...fila }) => ({
       ...fila,
       desbloqueo: fila.kind === "stamp" && rewardId !== null,
+      regalo:
+        fila.kind === "redeem" && (rewardKind === "welcome" || rewardKind === "birthday") ? rewardKind : null,
     })),
   };
 }
